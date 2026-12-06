@@ -129,14 +129,22 @@ export default function PaymentAdmin({ onError }) {
                   </div>
 
                   <dl className="pay-split">
-                    <dt>Total dibayar</dt>
-                    <dd>{formatRupiah(p.total)}</dd>
-                    <dt>Komisi ({Number(p.persen_komisi)}%)</dt>
-                    <dd>{formatRupiah(p.komisi_platform)}</dd>
-                    <dt>Biaya layanan</dt>
-                    <dd>{formatRupiah(p.biaya_layanan)}</dd>
-                    <dt>Untuk mitra</dt>
-                    <dd>{formatRupiah(p.pendapatan_mitra)}</dd>
+                    <div>
+                      <dt>Total dibayar</dt>
+                      <dd>{formatRupiah(p.total)}</dd>
+                    </div>
+                    <div>
+                      <dt>Komisi ({Number(p.persen_komisi)}%)</dt>
+                      <dd>{formatRupiah(p.komisi_platform)}</dd>
+                    </div>
+                    <div>
+                      <dt>Biaya layanan</dt>
+                      <dd>{formatRupiah(p.biaya_layanan)}</dd>
+                    </div>
+                    <div>
+                      <dt>Untuk mitra</dt>
+                      <dd>{formatRupiah(p.pendapatan_mitra)}</dd>
+                    </div>
                   </dl>
 
                   <span className="av-date">

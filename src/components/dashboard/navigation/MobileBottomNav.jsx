@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, Smile, Users, MessageCircle, User } from 'lucide-react';
+import { Home, Smile, Users, MessageCircle, User, CalendarCheck } from 'lucide-react';
 
-const NAV_ITEMS = [
+const USER_NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Beranda', icon: Home },
   { id: 'mood', path: '/mood', label: 'Mood', icon: Smile },
   { id: 'komunitas', path: '/komunitas', label: 'Ruang', icon: Users },
@@ -10,7 +10,15 @@ const NAV_ITEMS = [
   { id: 'profil', path: '/profil', label: 'Profil', icon: User },
 ];
 
-export default function MobileBottomNav({ hidden = false }) {
+const DOCTOR_NAV_ITEMS = [
+  { id: 'dashboard', path: '/dashboard', label: 'Beranda', icon: Home },
+  { id: 'janji-temu', path: '/janji-temu', label: 'Janji', icon: CalendarCheck },
+  { id: 'komunitas', path: '/komunitas', label: 'Ruang', icon: Users },
+  { id: 'pesan', path: '/pesan', label: 'Pesan', icon: MessageCircle },
+  { id: 'profil', path: '/profil', label: 'Profil', icon: User },
+];
+
+export default function MobileBottomNav({ hidden = false, user }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -51,13 +59,14 @@ export default function MobileBottomNav({ hidden = false }) {
   if (hidden) return null;
 
   const currentPath = location.pathname;
+  const navItems = user?.role === 'doctor' ? DOCTOR_NAV_ITEMS : USER_NAV_ITEMS;
 
   return (
     <nav
       className={`jw-bottom-nav ${keyboardOpen ? 'hidden-keyboard' : ''}`}
       aria-label="Navigasi utama"
     >
-      {NAV_ITEMS.map((item) => {
+      {navItems.map((item) => {
         const Icon = item.icon;
         const isActive =
           currentPath === item.path ||

@@ -35,20 +35,22 @@ export default function DashboardSidebar({
     onLogout?.();
   };
 
+  const isDoctor = user?.role === 'doctor';
+
   const navItems = [
     { id: 'dashboard', label: 'Beranda', path: '/dashboard', icon: Home },
-    { id: 'mood', label: 'Mood', path: '/mood', icon: Smile },
+    ...(!isDoctor ? [{ id: 'mood', label: 'Mood', path: '/mood', icon: Smile }] : []),
     { id: 'komunitas', label: 'Komunitas', path: '/komunitas', icon: Users },
     { id: 'pesan', label: 'Pesan', path: '/pesan', icon: MessageCircle },
-    { id: 'psikolog', label: 'Cari Psikolog', path: '/psikolog', icon: Search },
+    ...(!isDoctor ? [{ id: 'psikolog', label: 'Cari Psikolog', path: '/psikolog', icon: Search }] : []),
     { id: 'janji-temu', label: 'Janji Temu', path: '/janji-temu', icon: CalendarCheck },
     { id: 'events', label: 'Events', path: '/events', icon: Calendar },
   ];
 
-  if (user?.role === 'doctor') {
+  if (isDoctor || user?.role === 'user') {
     navItems.push({
       id: 'profil-praktik',
-      label: 'Profil Praktik',
+      label: isDoctor ? 'Profil Praktik' : 'Mitra Psikolog',
       path: '/profil-praktik',
       icon: Stethoscope,
     });

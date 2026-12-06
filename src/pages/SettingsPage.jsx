@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import DashboardHeader from '../components/dashboard/navigation/DashboardHeader';
 import { updateProfileService } from '../service/authService';
+import { getMyPsychologistProfile } from '../service/psychologistService';
 import {
   PROFILE_IMAGE_BUCKET,
   PROFILE_IMAGE_MAX_BYTES,
@@ -65,6 +66,21 @@ export default function SettingsPage({ user, onUpdateUser }) {
     setAvatar(user.avatar || '');
     setCity(user.city || '');
   }
+
+  useEffect(() => {
+    if (user?.city) return undefined;
+    let cancelled = false;
+    getMyPsychologistProfile()
+      .then((practice) => {
+        if (!cancelled && practice?.kota) {
+          setCity((prev) => prev || practice.kota);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.city]);
 
   useEffect(() => {
     if (!avatar.startsWith('blob:')) return undefined;
@@ -265,8 +281,12 @@ export default function SettingsPage({ user, onUpdateUser }) {
                     className="jw-input"
                     value={email}
                     disabled
+                    readOnly
                     style={{ opacity: 0.75, cursor: 'not-allowed' }}
                   />
+                  <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
+                    Email permanen sesuai akun pendaftar dan tidak dapat diubah.
+                  </span>
                 </div>
 
                 <div>

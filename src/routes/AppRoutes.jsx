@@ -15,6 +15,7 @@ import PsychologistDetailPage from '../pages/PsychologistDetailPage';
 import JanjiTemuPage from '../pages/JanjiTemuPage';
 import EventsPage from '../pages/EventsPage';
 import ProfilPsikologPage from '../pages/ProfilPsikologPage';
+import PsychologistOnboardingPage from '../pages/PsychologistOnboardingPage';
 import AdminVerifikasiPage from '../pages/AdminVerifikasiPage';
 import ProfilePage from '../pages/ProfilePage';
 import SettingsPage from '../pages/SettingsPage';
@@ -61,7 +62,7 @@ function DashboardLayoutWrapper({ user, onLogout, onUpdateUser }) {
   );
 }
 
-export default function AppRoutes({ user, onAuthSuccess, onLogout, onUpdateUser }) {
+export default function AppRoutes({ user, postAuthRedirect, onAuthSuccess, onLogout, onUpdateUser }) {
   const isMobileOrPwa = useIsMobileOrPwa();
 
   return (
@@ -90,14 +91,24 @@ export default function AppRoutes({ user, onAuthSuccess, onLogout, onUpdateUser 
       />
       <Route
         path="/login"
-        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage onAuthSuccess={onAuthSuccess} />}
+        element={user ? <Navigate to={postAuthRedirect || '/dashboard'} replace /> : <LoginPage onAuthSuccess={onAuthSuccess} />}
       />
       <Route
         path="/register"
-        element={user ? <Navigate to="/dashboard" replace /> : <RegisterPage onAuthSuccess={onAuthSuccess} />}
+        element={user ? <Navigate to={postAuthRedirect || '/dashboard'} replace /> : <RegisterPage onAuthSuccess={onAuthSuccess} />}
       />
       <Route path="/auth/callback" element={<AuthCallbackPage onAuthSuccess={onAuthSuccess} />} />
       <Route path="/admin" element={<AdminVerifikasiPage />} />
+      <Route
+        path="/onboarding-psikolog"
+        element={
+          user ? (
+            <PsychologistOnboardingPage user={user} onLogout={onLogout} onUpdateUser={onUpdateUser} />
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
+      />
 
       {/* Krisis selalu dapat diakses, baik sudah maupun belum login */}
       <Route

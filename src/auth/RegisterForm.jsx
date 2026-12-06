@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { User, Mail, Phone, Lock, Eye, EyeOff, ArrowRight, UserCheck, Stethoscope, AlertCircle, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
 import { registerService, loginWithGoogle } from '../service/authService';
 import GoogleConfigModal from './GoogleConfigModal';
+import JiwaraLogo from '../components/common/JiwaraLogo';
 
 export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfirmation }) {
   const [role, setRole] = useState('user');
@@ -22,7 +23,7 @@ export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfir
     setError('');
     setIsGoogleLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle({ role });
     } catch (err) {
       setIsGoogleLoading(false);
       if (err.code === 'PROVIDER_DISABLED') {
@@ -72,10 +73,10 @@ export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfir
       const result = await registerService({ name, email, phone, password, role });
       setIsLoading(false);
       if (result.needsEmailConfirmation) {
-        onNeedsConfirmation?.(result.email);
+        onNeedsConfirmation?.(result.email, role);
         return;
       }
-      onSuccess?.(role === 'doctor' ? { ...result, redirectTo: '/profil-praktik' } : result);
+      onSuccess?.(role === 'doctor' ? { ...result, redirectTo: '/onboarding-psikolog' } : result);
     } catch (err) {
       setIsLoading(false);
       setError(err.message || 'Gagal mendaftar. Silakan coba lagi.');
@@ -84,14 +85,17 @@ export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfir
 
   return (
     <div>
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ textAlign: 'center', marginBottom: 20 }}>
+        <div style={{ display: 'inline-flex', marginBottom: 12 }}>
+          <JiwaraLogo size={52} variant="badge" />
+        </div>
         <h1 className="jw-display" style={{ fontSize: 28 }}>Buat ruang amanmu</h1>
         <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 6 }}>
           Gratis, tanpa tekanan. Kamu bisa berhenti kapan saja.
         </p>
       </div>
 
-      <div className="jw-card" style={{ padding: 22 }}>
+      <div className="jw-card" style={{ padding: 24 }}>
         <div className="jw-tabs" style={{ marginBottom: 18 }}>
           <button
             type="button"
@@ -128,7 +132,7 @@ export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfir
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <label htmlFor="reg-name" style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
               Nama panggilan

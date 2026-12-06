@@ -6,9 +6,9 @@ import GoogleConfigModal from './GoogleConfigModal';
 import JiwaraLogo from '../components/common/JiwaraLogo';
 import { useToast } from '../context/ToastContext';
 
-export default function LoginForm({ onSwitchToRegister, onSuccess, notice }) {
+export default function LoginForm({ onSwitchToRegister, onSuccess, notice, initialRole = 'user' }) {
   const { showToast } = useToast();
-  const [role, setRole] = useState('user');
+  const [role, setRole] = useState(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -42,7 +42,7 @@ export default function LoginForm({ onSwitchToRegister, onSuccess, notice }) {
     setError('');
     setIsGoogleLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle({ role });
     } catch (err) {
       setIsGoogleLoading(false);
       if (err.code === 'PROVIDER_DISABLED') {

@@ -67,14 +67,19 @@ export const loginService = async ({ email, password, role, rememberMe = true })
     const profile = await fetchProfile(session.access_token);
     const user = toUser(profile, session.user.email);
 
-    // Akun baru / belum terverifikasi ber-role USER; bila masuk lewat tab Psikolog, arahkan ke onboarding psikolog.
-    const shouldGoOnboarding = profile.role === 'USER' && role === 'doctor';
+    // Akun baru / belum terverifikasi ber-role USER; arahkan ke onboarding psikolog bila masuk lewat tab Psikolog,
+    // baru mendaftar sebagai Mitra Psikolog (verif email), atau punya draf onboarding yang belum selesai.
+    const isPendingPsychologist = consumePendingPsychologistEmail(session.user.email);
+    let shouldGoOnboarding = profile.role === 'USER' && (role === 'doctor' || isPendingPsychologist);
+    if (!shouldGoOnboarding && profile.role === 'USER') {
+      shouldGoOnboarding = await hasUnfinishedPsychologistOnboarding(session.access_token);
+    }
 
     sessionStore.set(
       { access_token: session.access_token, refresh_token: session.refresh_token, user },
       rememberMe
     );
-    return shouldGoOnboarding ? { ...user, redirectTo: '/profil-praktik' } : user;
+    return shouldGoOnboarding ? { ...user, redirectTo: '/onboarding-psikolog' } : user;
   } catch (err) {
     throw translateError(err);
   }
@@ -84,7 +89,39 @@ export const loginService = async ({ email, password, role, rememberMe = true })
  * Inisialisasi proses autentikasi OAuth Google via Supabase.
  * Melakukan pre-flight test agar error konfigurasi dapat ditangani dengan ramah.
  */
-export const loginWithGoogle = async () => {
+const OAUTH_ROLE_KEY = 'jiwara_oauth_role';
+const PENDING_PSYCHOLOGIST_EMAIL_KEY = 'jiwara_pending_psychologist_email';
+
+function setPendingPsychologistEmail(email) {
+  if (!email) return;
+  localStorage.setItem(PENDING_PSYCHOLOGIST_EMAIL_KEY, email.trim().toLowerCase());
+}
+
+function consumePendingPsychologistEmail(email) {
+  if (!email) return false;
+  const saved = localStorage.getItem(PENDING_PSYCHOLOGIST_EMAIL_KEY);
+  if (saved && saved === email.trim().toLowerCase()) {
+    localStorage.removeItem(PENDING_PSYCHOLOGIST_EMAIL_KEY);
+    return true;
+  }
+  return false;
+}
+
+async function hasUnfinishedPsychologistOnboarding(accessToken) {
+  try {
+    const onboarding = await apiRequest('/psychologists/me/onboarding', { token: accessToken });
+    return onboarding?.status === 'DRAFT' || onboarding?.status === 'REJECTED';
+  } catch {
+    return false;
+  }
+}
+
+export const loginWithGoogle = async ({ role = 'user' } = {}) => {
+  if (role === 'doctor') {
+    sessionStorage.setItem(OAUTH_ROLE_KEY, 'doctor');
+  } else {
+    sessionStorage.removeItem(OAUTH_ROLE_KEY);
+  }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -187,6 +224,14 @@ export const handleOAuthCallback = async () => {
   }
 
   const user = toUser(profile, session.user.email);
+  const oauthRole = sessionStorage.getItem(OAUTH_ROLE_KEY);
+  sessionStorage.removeItem(OAUTH_ROLE_KEY);
+  const isPendingPsychologist = consumePendingPsychologistEmail(session.user.email);
+  let shouldGoOnboarding = profile.role === 'USER' && (oauthRole === 'doctor' || isPendingPsychologist);
+  if (!shouldGoOnboarding && profile.role === 'USER') {
+    shouldGoOnboarding = await hasUnfinishedPsychologistOnboarding(session.access_token);
+  }
+
   sessionStore.set(
     {
       access_token: session.access_token,
@@ -196,7 +241,7 @@ export const handleOAuthCallback = async () => {
     true
   );
 
-  return user;
+  return shouldGoOnboarding ? { ...user, redirectTo: '/onboarding-psikolog' } : user;
 };
 
 
@@ -223,8 +268,15 @@ export const registerService = async ({ name, email, password, role }) => {
     });
 
     if (session.needs_email_confirmation || !session.access_token) {
-      return { needsEmailConfirmation: true, email: session.user.email };
+      if (role === 'doctor') {
+        setPendingPsychologistEmail(email);
+      } else {
+        localStorage.removeItem(PENDING_PSYCHOLOGIST_EMAIL_KEY);
+      }
+      return { needsEmailConfirmation: true, email: session.user.email, role };
     }
+
+    localStorage.removeItem(PENDING_PSYCHOLOGIST_EMAIL_KEY);
 
     const profile = await fetchProfile(session.access_token);
     const user = toUser(profile, session.user.email);

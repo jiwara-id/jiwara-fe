@@ -33,6 +33,39 @@ async function searchAddress(query) {
   return res.json();
 }
 
+export async function reverseGeocode(lat, lng) {
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    lat: String(lat),
+    lon: String(lng),
+    addressdetails: '1',
+  });
+  const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, {
+    headers: { 'Accept-Language': 'id' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  const addr = data?.address || {};
+  const city =
+    addr.city ||
+    addr.town ||
+    addr.county ||
+    addr.municipality ||
+    addr.state_district ||
+    addr.state ||
+    '';
+  const parts = [
+    addr.road || addr.amenity || addr.building,
+    addr.neighbourhood || addr.suburb || addr.village,
+    addr.city_district || addr.district,
+    city,
+    addr.state,
+  ].filter(Boolean);
+  const uniqueParts = [...new Set(parts)];
+  const address = (uniqueParts.length > 0 ? uniqueParts.join(', ') : data?.display_name || '').slice(0, 300);
+  return { city: city.slice(0, 100), address };
+}
+
 /**
  * Peta kecil untuk memilih titik lokasi praktik: cari alamat atau klik peta.
  * suggestedQuery: alamat awal untuk kolom pencarian (mis. alamat praktik + kota).

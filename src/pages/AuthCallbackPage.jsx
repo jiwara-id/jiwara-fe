@@ -21,7 +21,7 @@ export default function AuthCallbackPage({ onAuthSuccess }) {
           if (onAuthSuccess) {
             onAuthSuccess(userData);
           } else {
-            navigate('/dashboard', { replace: true });
+            navigate(userData?.redirectTo || '/dashboard', { replace: true });
           }
         }, 800);
       } catch (err) {

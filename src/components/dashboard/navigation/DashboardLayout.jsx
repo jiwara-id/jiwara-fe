@@ -88,7 +88,7 @@ export default function DashboardLayout({ user, onLogout, onUpdateUser, children
           {children}
         </div>
 
-        <MobileBottomNav hidden={shouldHideBottomNav} />
+        <MobileBottomNav hidden={shouldHideBottomNav} user={user} />
       </div>
     </DashboardNavProvider>
   );

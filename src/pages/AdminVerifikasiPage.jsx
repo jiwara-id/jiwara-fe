@@ -17,6 +17,8 @@ import {
   Flag,
   CalendarDays,
   Wallet,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import JiwaraLogo from '../components/common/JiwaraLogo';
 import BottomSheetModal from '../components/common/BottomSheetModal';
@@ -259,6 +261,25 @@ export default function AdminVerifikasiPage() {
   const [rejectTarget, setRejectTarget] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [section, setSection] = useState('psikolog');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('jiwara_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('jiwara_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const lock = () => {
     adminKeyStore.clear();
@@ -378,12 +399,23 @@ export default function AdminVerifikasiPage() {
   const currentSection = SECTIONS.find((s) => s.id === section) || SECTIONS[0];
 
   return (
-    <div className="jw-shell">
+    <div className={`jw-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       {/* Admin Desktop Sidebar */}
-      <aside className="jw-sidebar">
+      <aside className={`jw-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`} aria-label="Navigasi admin">
+        <button
+          type="button"
+          className="jw-sidebar-toggle-btn"
+          onClick={toggleSidebar}
+          aria-expanded={!sidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+          title={sidebarCollapsed ? 'Buka sidebar' : 'Tutup sidebar'}
+        >
+          {sidebarCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+        </button>
+
         <div className="jw-sidebar-brand">
           <JiwaraLogo size={38} variant="badge" />
-          <div>
+          <div className="jw-sidebar-brand-text">
             <span className="jw-sidebar-brand-title">Jiwara</span>
             <span className="jw-sidebar-brand-role role-admin">Panel Admin</span>
           </div>
@@ -396,17 +428,22 @@ export default function AdminVerifikasiPage() {
               type="button"
               className={`jw-nav-item ${section === id ? 'active' : ''}`}
               onClick={() => setSection(id)}
+              title={sidebarCollapsed ? label : undefined}
             >
               <Icon size={18} />
-              <span>{label}</span>
+              <span className="jw-nav-label">{label}</span>
             </button>
           ))}
 
           <div className="jw-sidebar-divider" />
 
-          <Link to="/dashboard" className="jw-nav-item">
+          <Link
+            to="/dashboard"
+            className="jw-nav-item"
+            title={sidebarCollapsed ? 'Kembali ke aplikasi' : undefined}
+          >
             <ArrowLeft size={18} />
-            <span>Kembali ke aplikasi</span>
+            <span className="jw-nav-label">Kembali ke aplikasi</span>
           </Link>
         </nav>
 

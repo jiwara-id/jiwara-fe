@@ -7,6 +7,7 @@ import './App.css';
 
 function App() {
   const [user, setUser] = useState(getCachedUser);
+  const [postAuthRedirect, setPostAuthRedirect] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const navigate = useNavigate();
@@ -24,8 +25,10 @@ function App() {
 
   const handleAuthSuccess = (userData) => {
     const { redirectTo, ...cleanUser } = userData || {};
+    const target = redirectTo || '/dashboard';
+    setPostAuthRedirect(target);
     setUser(cleanUser);
-    navigate(redirectTo || '/dashboard');
+    navigate(target, { replace: true });
   };
 
   const handleUpdateUser = (updatedUserData) => {
@@ -46,6 +49,7 @@ function App() {
     } finally {
       setIsLoggingOut(false);
       setShowLogoutModal(false);
+      setPostAuthRedirect(null);
       setUser(null);
       navigate('/login', { replace: true });
     }
@@ -64,6 +68,7 @@ function App() {
     <>
       <AppRoutes
         user={user}
+        postAuthRedirect={postAuthRedirect}
         onAuthSuccess={handleAuthSuccess}
         onLogout={handleLogoutRequest}
         onUpdateUser={handleUpdateUser}

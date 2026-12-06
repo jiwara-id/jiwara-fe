@@ -417,7 +417,7 @@
 @media (min-width: 1024px) {
   .jw-content {
     padding: 4px 40px 48px;
-    max-width: 1240px;
+    max-width: none;
   }
   .jw-content.no-bottom-nav {
     padding-bottom: 48px;
@@ -781,11 +781,21 @@
   min-height: 44px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--bg-page);
+  background-color: var(--bg-page);
   border: 1px solid var(--border-color);
   color: var(--text-main);
   font-size: 13.5px;
   transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.jw-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235F6F65' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
 }
 
 .jw-input.with-icon {
@@ -806,7 +816,7 @@
 .jw-textarea:focus {
   outline: none;
   border-color: var(--primary);
-  background: var(--bg-card);
+  background-color: var(--bg-card);
 }
 
 .jw-textarea {
@@ -1412,8 +1422,11 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 56px 64px;
-    position: relative;
+    gap: 24px;
+    padding: 40px 56px;
+    position: sticky;
+    top: 0;
+    height: 100vh;
     overflow: hidden;
   }
 

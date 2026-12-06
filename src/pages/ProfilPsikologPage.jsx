@@ -17,21 +17,19 @@ import {
   LocateFixed,
   Search,
   Wallet,
-  Upload,
   Send,
   ArrowRight,
+  ArrowLeft,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import DashboardHeader from '../components/dashboard/navigation/DashboardHeader';
-import LocationPicker from '../components/psikolog/LocationPicker';
+import LocationPicker, { reverseGeocode } from '../components/psikolog/LocationPicker';
 import '../styles/psikolog.css';
 import '../styles/profil-psikolog.css';
 import '../styles/payment.css';
 import {
   DAY_NAMES,
-  VERIFICATION_DOC_BUCKET,
-  VERIFICATION_DOC_MAX_BYTES,
-  VERIFICATION_DOC_TYPES,
   formatTime,
   splitSpecializations,
   getMyPsychologistProfile,
@@ -45,13 +43,11 @@ import {
   safeExternalUrl,
 } from '../service/psychologistService';
 import {
-  BIAYA_LAYANAN,
   KOMISI_PERSEN_PSIKOLOG,
   formatRupiah,
   netForPsychologist,
 } from '../service/paymentService';
 import { listMyAppointments } from '../service/appointmentService';
-import { uploadFile } from '../service/storageService';
 import { refreshCurrentUser } from '../service/authService';
 import { useToast } from '../context/ToastContext';
 
@@ -208,10 +204,14 @@ function OnboardingChecklistCard({
   submitting,
   onSubmitOnboarding,
   onJumpToStep,
+  vertical = false,
+  activeStep,
+  completedSteps,
+  maxUnlockedStepIdx = 3,
 }) {
   if (!onboarding) return null;
   const status = onboarding.status || 'NOT_STARTED';
-  if (status === 'VERIFIED') return null;
+  if (status === 'VERIFIED' && !vertical) return null;
 
   const statusMeta = STATUS_META[status] || STATUS_META.DRAFT;
   const missingList = (onboarding.missing_fields || []).map((f) => FIELD_LABELS[f] || f);
@@ -230,7 +230,7 @@ function OnboardingChecklistCard({
           <h2 className="jw-section-title" style={{ marginTop: 8 }}>Progres Pendaftaran Mitra Psikolog</h2>
         </div>
 
-        {['NOT_STARTED', 'DRAFT', 'REJECTED'].includes(status) && (
+        {['NOT_STARTED', 'DRAFT', 'REJECTED'].includes(status) && !vertical && (
           <button
             type="button"
             className="jw-btn-primary"
@@ -251,17 +251,29 @@ function OnboardingChecklistCard({
       </div>
 
       {/* 4 Step Badges */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: vertical ? '1fr' : 'repeat(auto-fit, minmax(150px, 1fr))',
+          gap: 8,
+        }}
+      >
         {STEP_LABELS.map((step, idx) => {
-          const isDone =
-            status === 'PENDING' ||
-            (step.id === 'schedule' ? onboarding.has_active_schedule : idx < stepIndex);
-          const isCurrent = onboarding.next_step === step.id && status !== 'PENDING';
+          const isLocked = vertical && idx > maxUnlockedStepIdx;
+          const isDone = vertical
+            ? Boolean(completedSteps?.[step.id])
+            : status === 'PENDING' ||
+              (step.id === 'schedule' ? onboarding.has_active_schedule : idx < stepIndex);
+          const isCurrent = vertical
+            ? activeStep === step.id
+            : onboarding.next_step === step.id && status !== 'PENDING';
           return (
             <button
               key={step.id}
               type="button"
-              onClick={() => onJumpToStep(step.id)}
+              disabled={isLocked}
+              onClick={() => !isLocked && onJumpToStep(step.id)}
+              title={isLocked ? 'Selesaikan langkah sebelumnya terlebih dahulu' : undefined}
               style={{
                 textAlign: 'left',
                 padding: '10px 12px',
@@ -274,11 +286,17 @@ function OnboardingChecklistCard({
                 gap: 6,
                 fontSize: 12.5,
                 fontWeight: isCurrent || isDone ? 700 : 600,
-                color: isCurrent ? 'var(--primary)' : 'var(--text-main)',
+                color: isLocked ? 'var(--text-light)' : isCurrent ? 'var(--primary)' : 'var(--text-main)',
+                opacity: isLocked ? 0.65 : 1,
+                cursor: isLocked ? 'not-allowed' : 'pointer',
               }}
             >
               <span>{step.label}</span>
-              {isDone && <CheckCircle2 size={14} color="#3E7A52" />}
+              {isLocked ? (
+                <Lock size={13} color="var(--text-light)" />
+              ) : isDone ? (
+                <CheckCircle2 size={14} color="#3E7A52" />
+              ) : null}
             </button>
           );
         })}
@@ -290,7 +308,7 @@ function OnboardingChecklistCard({
             <strong>Belum lengkap:</strong> {missingList.join(', ')}
             {!onboarding.has_active_schedule ? ', minimal 1 jadwal praktik aktif' : ''}.
           </span>
-          {['documents', 'schedule'].includes(onboarding.next_step) && (
+          {!vertical && ['documents', 'schedule'].includes(onboarding.next_step) && (
             <button
               type="button"
               className="jw-btn-secondary jw-btn-sm"
@@ -306,10 +324,12 @@ function OnboardingChecklistCard({
       {missingList.length === 0 && !onboarding.has_active_schedule && status !== 'PENDING' && (
         <div style={{ fontSize: 12.5, color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <span>Tambahkan minimal 1 jadwal praktik aktif agar tombol kirim verifikasi aktif.</span>
-          <button type="button" className="jw-btn-secondary jw-btn-sm" onClick={() => onJumpToStep('schedule')}>
-            <span>Tambah Jadwal</span>
-            <ArrowRight size={13} />
-          </button>
+          {!vertical && (
+            <button type="button" className="jw-btn-secondary jw-btn-sm" onClick={() => onJumpToStep('schedule')}>
+              <span>Tambah Jadwal</span>
+              <ArrowRight size={13} />
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -432,34 +452,61 @@ function ScheduleManager({ profile, onChanged }) {
           Belum ada jadwal. Tambahkan jadwal praktik pertamamu di bawah.
         </p>
       ) : (
-        <ul className="pp-schedule-list">
-          {schedules.map((s) => (
-            <li key={s.id_schedule} className={`pp-schedule-row ${s.is_active ? '' : 'inactive'}`}>
-              <span className="pp-schedule-day">{DAY_NAMES[s.hari - 1]}</span>
-              <span className="pp-schedule-time">
-                {formatTime(s.jam_mulai)} – {formatTime(s.jam_selesai)}
-              </span>
-              <button
-                type="button"
-                className="pp-icon-btn"
-                onClick={() => handleToggle(s)}
-                disabled={busyId === s.id_schedule}
-                title={s.is_active ? 'Nonaktifkan sementara' : 'Aktifkan'}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {DAY_NAMES.map((dayName, idx) => {
+            const dayNumber = idx + 1;
+            const daySchedules = sortSchedules(schedules).filter((s) => s.hari === dayNumber);
+            if (daySchedules.length === 0) return null;
+            return (
+              <div
+                key={dayName}
+                style={{
+                  border: '1px solid var(--border-color)',
+                  borderRadius: 14,
+                  padding: '12px 14px',
+                  background: '#FFFDF9',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
               >
-                {s.is_active ? <Eye size={15} /> : <EyeOff size={15} />}
-              </button>
-              <button
-                type="button"
-                className="pp-icon-btn danger"
-                onClick={() => handleDelete(s)}
-                disabled={busyId === s.id_schedule}
-                title="Hapus jadwal"
-              >
-                <Trash2 size={15} />
-              </button>
-            </li>
-          ))}
-        </ul>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--primary)' }}>{dayName}</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>
+                    {daySchedules.length} jadwal
+                  </span>
+                </div>
+                <ul className="pp-schedule-list">
+                  {daySchedules.map((s) => (
+                    <li key={s.id_schedule} className={`pp-schedule-row ${s.is_active ? '' : 'inactive'}`}>
+                      <span className="pp-schedule-time" style={{ flex: 1 }}>
+                        {formatTime(s.jam_mulai)} – {formatTime(s.jam_selesai)}
+                      </span>
+                      <button
+                        type="button"
+                        className="pp-icon-btn"
+                        onClick={() => handleToggle(s)}
+                        disabled={busyId === s.id_schedule}
+                        title={s.is_active ? 'Nonaktifkan sementara' : 'Aktifkan'}
+                      >
+                        {s.is_active ? <Eye size={15} /> : <EyeOff size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="pp-icon-btn danger"
+                        onClick={() => handleDelete(s)}
+                        disabled={busyId === s.id_schedule}
+                        title="Hapus jadwal"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-color)' }}>
@@ -510,11 +557,30 @@ function ScheduleManager({ profile, onChanged }) {
           <span>{busyId === 'new' ? 'Menyimpan…' : 'Tambah jadwal'}</span>
         </button>
       </form>
+      {['NOT_STARTED', 'DRAFT', 'REJECTED'].includes(status) && vertical && (
+        <button
+          type="button"
+          className="jw-btn-primary"
+          style={{ width: '100%' }}
+          disabled={!canClickSubmit}
+          onClick={onSubmitOnboarding}
+          title={!onboarding.can_submit ? 'Simpan draf dan lengkapi profil, dokumen, serta minimal 1 jadwal aktif terlebih dahulu' : undefined}
+        >
+          <Send size={15} />
+          <span>
+            {submitting
+              ? 'Mengirim…'
+              : status === 'REJECTED'
+                ? 'Ajukan Ulang Verifikasi'
+                : 'Kirim untuk Verifikasi'}
+          </span>
+        </button>
+      )}
     </section>
   );
 }
 
-export default function ProfilPsikologPage({ user, onUpdateUser }) {
+export default function ProfilPsikologPage({ user, onUpdateUser, standalone = false }) {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [profile, setProfile] = useState(null);
@@ -523,18 +589,18 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submittingOnboarding, setSubmittingOnboarding] = useState(false);
-  const [uploadingDoc, setUploadingDoc] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [locating, setLocating] = useState(false);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [appointments, setAppointments] = useState([]);
+  const [summarySchedules, setSummarySchedules] = useState([]);
+  const [activeStep, setActiveStep] = useState('profile');
 
   const errorAlertRef = useRef(null);
   const profileSectionRef = useRef(null);
   const documentsSectionRef = useRef(null);
   const scheduleSectionRef = useRef(null);
-  const docInputRef = useRef(null);
 
   const userRole = user?.role;
   const isDoctor = userRole === 'doctor';
@@ -561,6 +627,13 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
         setProfile(data);
         setOnboarding(ob);
         setForm(data ? profileToForm(data) : { ...EMPTY_FORM, nama_profesional: user?.name || '' });
+        if (standalone && ob) {
+          if (['waiting', 'done'].includes(ob.next_step) || ['PENDING', 'VERIFIED'].includes(ob.status)) {
+            setActiveStep('submit');
+          } else if (['profile', 'documents', 'schedule', 'submit'].includes(ob.next_step)) {
+            setActiveStep(ob.next_step);
+          }
+        }
         if (ob?.status === 'VERIFIED' && user?.role !== 'doctor') {
           const fresh = await refreshCurrentUser();
           if (!cancelled && fresh) onUpdateUser?.(fresh);
@@ -578,7 +651,20 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
     return () => {
       cancelled = true;
     };
-  }, [isDoctor, onUpdateUser, user?.name, user?.role]);
+  }, [isDoctor, onUpdateUser, standalone, user?.name, user?.role]);
+
+  useEffect(() => {
+    if (!standalone || activeStep !== 'submit' || !profile?.id_psychologist) return undefined;
+    let cancelled = false;
+    getSchedules(profile.id_psychologist)
+      .then((rows) => {
+        if (!cancelled) setSummarySchedules((rows || []).filter((s) => s.is_active));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStep, profile?.id_psychologist, standalone]);
 
   const setField = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -598,10 +684,28 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
       return;
     }
     setLocating(true);
+    setError('');
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocation(Number(pos.coords.latitude.toFixed(7)), Number(pos.coords.longitude.toFixed(7)));
-        setLocating(false);
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(7));
+        const lng = Number(pos.coords.longitude.toFixed(7));
+        setLocation(lat, lng);
+        try {
+          const geo = await reverseGeocode(lat, lng);
+          if (geo) {
+            setForm((f) => ({
+              ...f,
+              latitude: lat,
+              longitude: lng,
+              ...(geo.city ? { kota: geo.city } : {}),
+              ...(geo.address ? { alamat_praktik: geo.address } : {}),
+            }));
+          }
+        } catch {
+          // Koordinat tetap tersimpan meski reverse geocoding gagal.
+        } finally {
+          setLocating(false);
+        }
       },
       () => {
         setError('Tidak dapat mengambil lokasi. Izinkan akses lokasi atau klik titik di peta.');
@@ -611,6 +715,13 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
   };
 
   const handleJumpToStep = (stepId) => {
+    if (standalone) {
+      setError('');
+      setSuccess('');
+      setActiveStep(stepId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     const map = {
       profile: profileSectionRef.current,
       documents: documentsSectionRef.current,
@@ -619,35 +730,89 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
     map[stepId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleUploadVerificationDoc = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    if (!VERIFICATION_DOC_TYPES.includes(file.type)) {
-      setError('Format dokumen harus PDF, PNG, atau JPG.');
-      return;
-    }
-    if (file.size > VERIFICATION_DOC_MAX_BYTES) {
-      setError('Ukuran dokumen maksimal 10 MB.');
-      return;
-    }
-
-    setUploadingDoc(true);
+  const handleSaveStep1 = async (e) => {
+    e.preventDefault();
+    setHasSubmitted(true);
     setError('');
+    setSuccess('');
+
+    if (!form.nama_profesional.trim() || !form.spesialisasi.trim() || !form.kota.trim()) {
+      setError('Nama profesional, spesialisasi, dan kota wajib diisi.');
+      errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const tarif = Number(form.tarif_sesi);
+    if (!Number.isFinite(tarif) || tarif < 0 || tarif > 10000000) {
+      setError('Tarif sesi harus antara 0 sampai 10.000.000.');
+      errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    setSaving(true);
     try {
-      const url = await uploadFile(VERIFICATION_DOC_BUCKET, file);
-      setForm((f) => ({ ...f, dokumen_verifikasi_url: url }));
-      if (profile) {
-        const updated = await saveMyPsychologistProfile({ dokumen_verifikasi_url: url }, { isNew: false });
-        setProfile(updated);
-        await refreshOnboarding();
-      }
-      showToast('Dokumen verifikasi berhasil diunggah.');
+      const payload = {
+        nama_profesional: form.nama_profesional,
+        spesialisasi: form.spesialisasi,
+        bio: form.bio,
+        kota: form.kota,
+        alamat_praktik: form.alamat_praktik,
+        latitude: form.latitude,
+        longitude: form.longitude,
+        tarif_sesi: tarif || 0,
+        status: form.status,
+      };
+      const saved = await saveMyPsychologistProfile(payload, { isNew: !profile });
+      setProfile(saved);
+      setForm(profileToForm(saved));
+      setHasSubmitted(false);
+      await refreshOnboarding();
+      showToast('Profil praktik tersimpan. Lanjutkan ke Step 2.');
+      setActiveStep('documents');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      setError(err.message || 'Gagal mengunggah dokumen verifikasi.');
+      setError(err.message);
     } finally {
-      setUploadingDoc(false);
+      setSaving(false);
+    }
+  };
+
+  const handleSaveStep2 = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+
+    if (!form.nomor_himpsi.trim() || !form.nomor_sipp.trim()) {
+      setError('Nomor HIMPSI dan Nomor SIPP wajib diisi.');
+      errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!safeExternalUrl(form.dokumen_verifikasi_url)) {
+      setError('Masukkan link Google Drive dokumen verifikasi yang valid (dimulai dengan https://).');
+      errorAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveMyPsychologistProfile(
+        {
+          nomor_himpsi: form.nomor_himpsi,
+          nomor_sipp: form.nomor_sipp,
+          dokumen_verifikasi_url: form.dokumen_verifikasi_url,
+        },
+        { isNew: !profile }
+      );
+      setProfile(saved);
+      setForm(profileToForm(saved));
+      await refreshOnboarding();
+      showToast('Dokumen legalitas tersimpan. Lanjutkan ke Step 3.');
+      setActiveStep('schedule');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -736,29 +901,66 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
   const activeStatus = onboarding?.status || profile?.verification_status || 'NOT_STARTED';
   const docSafeUrl = safeExternalUrl(form.dokumen_verifikasi_url);
 
+  const isStep1Done = Boolean(
+    profile &&
+      profile.nama_profesional?.trim() &&
+      profile.spesialisasi?.trim() &&
+      profile.kota?.trim()
+  );
+  const isStep2Done =
+    isStep1Done &&
+    Boolean(
+      profile?.nomor_himpsi?.trim() &&
+        profile?.nomor_sipp?.trim() &&
+        safeExternalUrl(profile?.dokumen_verifikasi_url)
+    );
+  const isStep3Done = isStep2Done && Boolean(onboarding?.has_active_schedule);
+  const isStep4Done = ['PENDING', 'VERIFIED'].includes(activeStatus);
+
+  const maxUnlockedStepIdx = isStep4Done || isStep3Done ? 3 : isStep2Done ? 2 : isStep1Done ? 1 : 0;
+  const completedSteps = {
+    profile: isStep1Done,
+    documents: isStep2Done,
+    schedule: isStep3Done,
+    submit: isStep4Done,
+  };
+
+  const showProfileStep = !standalone || activeStep === 'profile';
+  const showDocumentsStep = !standalone || activeStep === 'documents';
+  const showScheduleStep = !standalone || activeStep === 'schedule';
+  const showSubmitStep = standalone && activeStep === 'submit';
+  const useOuterForm = !standalone || activeStep === 'profile' || activeStep === 'documents';
+  const MainContainer = useOuterForm ? 'form' : 'div';
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-      <DashboardHeader
-        title={isDoctor ? 'Profil Praktik' : 'Pendaftaran Mitra Psikolog'}
-        subtitle="Kelola profil praktik, dokumen verifikasi, dan jadwal mingguanmu."
-        backTo={isDoctor ? undefined : '/profil'}
-        rightAction={
-          isDoctor ? (
-            <button
-              type="button"
-              className="jw-btn-secondary jw-btn-sm"
-              onClick={() => navigate('/janji-temu')}
-            >
-              <CalendarClock size={15} />
-              <span>Janji temu</span>
-            </button>
-          ) : null
-        }
-      />
+      {!standalone && (
+        <DashboardHeader
+          title={isDoctor ? 'Profil Praktik' : 'Pendaftaran Mitra Psikolog'}
+          subtitle="Kelola profil praktik, dokumen verifikasi, dan jadwal mingguanmu."
+          backTo={isDoctor ? undefined : '/profil'}
+          rightAction={
+            isDoctor ? (
+              <button
+                type="button"
+                className="jw-btn-secondary jw-btn-sm"
+                onClick={() => navigate('/janji-temu')}
+              >
+                <CalendarClock size={15} />
+                <span>Janji temu</span>
+              </button>
+            ) : null
+          }
+        />
+      )}
 
-      <main className="jw-content">
+      <main
+        className="jw-content"
+        style={standalone ? { paddingTop: 20, width: '100%' } : undefined}
+      >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* Top Practice KPI Cards */}
+          {(!standalone || isDoctor) && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
             <div className="jw-card" style={{ background: 'var(--primary)', color: '#FFFFFF', border: 'none' }}>
               <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--primary-border)' }}>Tarif per sesi</div>
@@ -794,23 +996,55 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
               </div>
             </div>
           </div>
+          )}
 
           {loading ? (
             <div className="jw-skeleton" style={{ height: 300 }} />
           ) : (
-            <>
-              <VisibilityBanner profile={profile} onboarding={onboarding} />
+            <div className={standalone ? 'jw-ob-layout' : undefined}>
+              {standalone && (
+                <aside className="jw-ob-sidebar">
+                  <OnboardingChecklistCard
+                    onboarding={onboarding}
+                    hasProfile={Boolean(profile)}
+                    submitting={submittingOnboarding}
+                    onSubmitOnboarding={handleSubmitOnboarding}
+                    onJumpToStep={handleJumpToStep}
+                    vertical
+                    activeStep={activeStep}
+                    completedSteps={completedSteps}
+                    maxUnlockedStepIdx={maxUnlockedStepIdx}
+                  />
+                </aside>
+              )}
 
-              <OnboardingChecklistCard
-                onboarding={onboarding}
-                hasProfile={Boolean(profile)}
-                submitting={submittingOnboarding}
-                onSubmitOnboarding={handleSubmitOnboarding}
-                onJumpToStep={handleJumpToStep}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <VisibilityBanner profile={profile} onboarding={onboarding} />
 
-              <div className="jw-two-col">
-                <form className="jw-main-col" onSubmit={handleSubmit} noValidate>
+                {!standalone && (
+                  <OnboardingChecklistCard
+                    onboarding={onboarding}
+                    hasProfile={Boolean(profile)}
+                    submitting={submittingOnboarding}
+                    onSubmitOnboarding={handleSubmitOnboarding}
+                    onJumpToStep={handleJumpToStep}
+                  />
+                )}
+
+                <div className={standalone ? undefined : 'jw-two-col'} style={standalone ? { display: 'flex', flexDirection: 'column', gap: 18 } : undefined}>
+                <MainContainer
+                  className="jw-main-col"
+                  {...(useOuterForm
+                    ? {
+                        onSubmit: standalone
+                          ? activeStep === 'profile'
+                            ? handleSaveStep1
+                            : handleSaveStep2
+                          : handleSubmit,
+                        noValidate: true,
+                      }
+                    : {})}
+                >
                   {error && (
                     <div className="jw-alert error" ref={errorAlertRef}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -819,6 +1053,8 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
                     </div>
                   )}
 
+                  {showProfileStep && (
+                  <>
                   <section ref={profileSectionRef} className="jw-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <Stethoscope size={18} color="#4F7259" />
@@ -959,16 +1195,46 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
 
                     {Number(form.tarif_sesi) > 0 && (
                       <dl className="pay-split">
-                        <dt>Dibayar klien</dt>
-                        <dd>{formatRupiah(Number(form.tarif_sesi) + BIAYA_LAYANAN)}</dd>
-                        <dt>Komisi Jiwara ({KOMISI_PERSEN_PSIKOLOG}%)</dt>
-                        <dd>{formatRupiah(Number(form.tarif_sesi) - netForPsychologist(form.tarif_sesi))}</dd>
-                        <dt>Diterima per sesi</dt>
-                        <dd>{formatRupiah(netForPsychologist(form.tarif_sesi))}</dd>
+                        <div>
+                          <dt>Dibayar klien</dt>
+                          <dd>{formatRupiah(Number(form.tarif_sesi))}</dd>
+                        </div>
+                        <div>
+                          <dt>Komisi Jiwara ({KOMISI_PERSEN_PSIKOLOG}%)</dt>
+                          <dd>{formatRupiah(Number(form.tarif_sesi) - netForPsychologist(form.tarif_sesi))}</dd>
+                        </div>
+                        <div>
+                          <dt>Diterima per sesi</dt>
+                          <dd>{formatRupiah(netForPsychologist(form.tarif_sesi))}</dd>
+                        </div>
                       </dl>
                     )}
                   </section>
 
+                  <section className="jw-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700 }}>Tampilkan di Cari Psikolog</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                        Matikan bila kamu sedang cuti atau tidak menerima klien baru.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`jw-toggle ${form.status === 'ACTIVE' ? 'on' : ''}`}
+                      onClick={() => {
+                        setForm((f) => ({ ...f, status: f.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }));
+                        setSuccess('');
+                      }}
+                      aria-pressed={form.status === 'ACTIVE'}
+                      aria-label="Tampilkan di Cari Psikolog"
+                    >
+                      <span className="jw-toggle-knob" />
+                    </button>
+                  </section>
+                  </>
+                  )}
+
+                  {showDocumentsStep && (
                   <section ref={documentsSectionRef} className="jw-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <FileBadge size={18} color="#4F7259" />
@@ -1003,45 +1269,36 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
 
                     <div>
                       <label style={{ display: 'block', fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
-                        Dokumen verifikasi gabungan (STR / SIPP / Ijazah · PDF, PNG, JPG maks 10 MB) *
+                        Link Dokumen Verifikasi (Google Drive) *
                       </label>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                      <div className="jw-alert info" style={{ marginBottom: 10, fontSize: 12 }}>
+                        <span>
+                          Unggah dokumen pendukung (STR / SIPP / Ijazah) ke <strong>Google Drive</strong>, ubah akses berbagi menjadi{' '}
+                          <strong>Siapa saja yang memiliki link — Pelihat (View Only)</strong>, lalu tempel tautannya di bawah.
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                         <input
-                          ref={docInputRef}
-                          type="file"
-                          accept="application/pdf,image/png,image/jpeg"
-                          style={{ display: 'none' }}
-                          onChange={handleUploadVerificationDoc}
+                          type="url"
+                          className="jw-input"
+                          style={{ flex: '1 1 280px' }}
+                          value={form.dokumen_verifikasi_url}
+                          onChange={setField('dokumen_verifikasi_url')}
+                          placeholder="https://drive.google.com/file/d/..."
+                          maxLength={500}
                         />
-                        <button
-                          type="button"
-                          className="jw-btn-secondary jw-btn-sm"
-                          onClick={() => docInputRef.current?.click()}
-                          disabled={uploadingDoc}
-                        >
-                          <Upload size={14} />
-                          <span>{uploadingDoc ? 'Mengunggah…' : 'Unggah dokumen'}</span>
-                        </button>
                         {docSafeUrl && (
                           <a
                             href={docSafeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="jw-btn-ghost jw-btn-sm"
+                            className="jw-btn-secondary jw-btn-sm"
                           >
                             <ExternalLink size={14} />
                             <span>Lihat file</span>
                           </a>
                         )}
                       </div>
-                      <input
-                        type="url"
-                        className="jw-input"
-                        value={form.dokumen_verifikasi_url}
-                        onChange={setField('dokumen_verifikasi_url')}
-                        placeholder="URL dokumen akan terisi otomatis setelah unggah, atau tempel tautan https://"
-                        maxLength={500}
-                      />
                     </div>
 
                     {licenseChanged && (
@@ -1050,27 +1307,7 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
                       </div>
                     )}
                   </section>
-
-                  <section className="jw-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 700 }}>Tampilkan di Cari Psikolog</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        Matikan bila kamu sedang cuti atau tidak menerima klien baru.
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`jw-toggle ${form.status === 'ACTIVE' ? 'on' : ''}`}
-                      onClick={() => {
-                        setForm((f) => ({ ...f, status: f.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }));
-                        setSuccess('');
-                      }}
-                      aria-pressed={form.status === 'ACTIVE'}
-                      aria-label="Tampilkan di Cari Psikolog"
-                    >
-                      <span className="jw-toggle-knob" />
-                    </button>
-                  </section>
+                  )}
 
                   {success && (
                     <div className="jw-alert success">
@@ -1080,31 +1317,216 @@ export default function ProfilPsikologPage({ user, onUpdateUser }) {
                     </div>
                   )}
 
-                  <button type="submit" className="jw-btn-primary" disabled={saving}>
-                    <Save size={16} />
-                    <span>{saving ? 'Menyimpan…' : profile ? 'Simpan perubahan' : 'Simpan Draf Profil'}</span>
-                  </button>
-                </form>
-
-                <aside ref={scheduleSectionRef} className="jw-rail-col">
-                  {profile ? (
-                    <ScheduleManager profile={profile} onChanged={refreshOnboarding} />
-                  ) : (
-                    <div className="jw-card">
-                      <h2 className="jw-section-title">Jadwal praktik mingguan</h2>
-                      <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6 }}>
-                        Simpan draf profil praktik terlebih dahulu untuk menambahkan minimal 1 jadwal aktif.
-                      </p>
+                  {showScheduleStep && standalone && (
+                    <div ref={scheduleSectionRef}>
+                      {profile ? (
+                        <ScheduleManager profile={profile} onChanged={refreshOnboarding} />
+                      ) : (
+                        <div className="jw-card">
+                          <h2 className="jw-section-title">Jadwal praktik mingguan</h2>
+                          <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6 }}>
+                            Selesaikan Step 1 terlebih dahulu untuk menambahkan jadwal aktif.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
 
-                  <button type="button" className="jw-btn-secondary" onClick={() => navigate('/psikolog')}>
-                    <Search size={16} />
-                    <span>Lihat halaman Cari Psikolog</span>
-                  </button>
-                </aside>
+                  {showSubmitStep && (
+                    <section className="jw-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                      <div>
+                        <span className={`jw-badge ${(STATUS_META[activeStatus] || STATUS_META.DRAFT).cls}`}>
+                          {(STATUS_META[activeStatus] || STATUS_META.DRAFT).label}
+                        </span>
+                        <h2 className="jw-section-title" style={{ marginTop: 8 }}>
+                          Ringkasan &amp; Pengajuan Verifikasi
+                        </h2>
+                        <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                          Periksa kembali seluruh data yang sudah kamu isi sebelum mengirim ke admin untuk diverifikasi.
+                        </p>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                        <div style={{ background: 'var(--bg-page)', borderRadius: 14, padding: 14 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>1. Profil Praktik</div>
+                          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{form.nama_profesional || '—'}</div>
+                          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{form.spesialisasi || '—'}</div>
+                          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{form.kota || '—'}</div>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--primary)', marginTop: 6 }}>
+                            {Number(form.tarif_sesi) > 0
+                              ? `${formatRupiah(Number(form.tarif_sesi))} (terima ${formatRupiah(netForPsychologist(form.tarif_sesi))})`
+                              : 'Sesi Gratis'}
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'var(--bg-page)', borderRadius: 14, padding: 14 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>2. Legalitas &amp; Dokumen</div>
+                          <div style={{ fontSize: 13, marginTop: 6 }}>
+                            <strong>HIMPSI:</strong> {form.nomor_himpsi || '—'}
+                          </div>
+                          <div style={{ fontSize: 13, marginTop: 2 }}>
+                            <strong>SIPP:</strong> {form.nomor_sipp || '—'}
+                          </div>
+                          {docSafeUrl && (
+                            <a
+                              href={docSafeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 700, color: 'var(--primary)', marginTop: 8 }}
+                            >
+                              <ExternalLink size={13} />
+                              <span>Lihat dokumen Google Drive</span>
+                            </a>
+                          )}
+                        </div>
+
+                        <div style={{ background: 'var(--bg-page)', borderRadius: 14, padding: 14 }}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-muted)' }}>3. Jadwal Aktif</div>
+                          {summarySchedules.length > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                              {DAY_NAMES.map((dayName, idx) => {
+                                const daySlots = summarySchedules
+                                  .filter((s) => s.hari === idx + 1)
+                                  .sort((a, b) => a.jam_mulai.localeCompare(b.jam_mulai));
+                                if (daySlots.length === 0) return null;
+                                return (
+                                  <div key={dayName} style={{ fontSize: 12.5, lineHeight: 1.45 }}>
+                                    <strong style={{ color: 'var(--text-main)' }}>{dayName}:</strong>{' '}
+                                    <span style={{ color: 'var(--primary)', fontWeight: 600 }}>
+                                      {daySlots.map((s) => `${formatTime(s.jam_mulai)}–${formatTime(s.jam_selesai)}`).join(', ')}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <>
+                              <div style={{ fontSize: 13, fontWeight: 700, color: onboarding?.has_active_schedule ? 'var(--primary)' : 'var(--accent)', marginTop: 6 }}>
+                                {onboarding?.has_active_schedule ? 'Minimal 1 jadwal aktif terpenuhi' : 'Belum ada jadwal aktif'}
+                              </div>
+                              <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+                                Kamu tetap bisa mengubah jadwal kapan saja melalui menu Profil Praktik.
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  {standalone ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                      {activeStep === 'profile' && (
+                        <button type="submit" className="jw-btn-primary" style={{ marginLeft: 'auto' }} disabled={saving}>
+                          <Save size={16} />
+                          <span>{saving ? 'Menyimpan…' : 'Simpan & Lanjut ke Step 2'}</span>
+                          <ArrowRight size={16} />
+                        </button>
+                      )}
+
+                      {activeStep === 'documents' && (
+                        <>
+                          <button type="button" className="jw-btn-secondary" onClick={() => handleJumpToStep('profile')} disabled={saving}>
+                            <ArrowLeft size={16} />
+                            <span>Kembali</span>
+                          </button>
+                          <button type="submit" className="jw-btn-primary" disabled={saving}>
+                            <Save size={16} />
+                            <span>{saving ? 'Menyimpan…' : 'Simpan & Lanjut ke Step 3'}</span>
+                            <ArrowRight size={16} />
+                          </button>
+                        </>
+                      )}
+
+                      {activeStep === 'schedule' && (
+                        <>
+                          <button type="button" className="jw-btn-secondary" onClick={() => handleJumpToStep('documents')}>
+                            <ArrowLeft size={16} />
+                            <span>Kembali</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="jw-btn-primary"
+                            disabled={!isStep3Done}
+                            onClick={() => handleJumpToStep('submit')}
+                            title={!isStep3Done ? 'Tambahkan minimal 1 jadwal praktik aktif terlebih dahulu' : undefined}
+                          >
+                            <span>Lanjut ke Step 4</span>
+                            <ArrowRight size={16} />
+                          </button>
+                        </>
+                      )}
+
+                      {activeStep === 'submit' && (
+                        <>
+                          {['NOT_STARTED', 'DRAFT', 'REJECTED'].includes(activeStatus) ? (
+                            <button type="button" className="jw-btn-secondary" onClick={() => handleJumpToStep('schedule')} disabled={submittingOnboarding}>
+                              <ArrowLeft size={16} />
+                              <span>Kembali</span>
+                            </button>
+                          ) : (
+                            <div />
+                          )}
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                            {['NOT_STARTED', 'DRAFT', 'REJECTED'].includes(activeStatus) && (
+                              <button
+                                type="button"
+                                className="jw-btn-primary"
+                                disabled={!(Boolean(onboarding?.can_submit) && Boolean(profile) && ['DRAFT', 'REJECTED'].includes(activeStatus) && !submittingOnboarding)}
+                                onClick={handleSubmitOnboarding}
+                              >
+                                <Send size={16} />
+                                <span>
+                                  {submittingOnboarding
+                                    ? 'Mengirim…'
+                                    : activeStatus === 'REJECTED'
+                                      ? 'Ajukan Ulang Verifikasi'
+                                      : 'Kirim untuk Verifikasi'}
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className={isStep4Done ? 'jw-btn-primary' : 'jw-btn-secondary'}
+                              onClick={() => navigate('/dashboard')}
+                            >
+                              <span>Masuk ke Dashboard</span>
+                              <ArrowRight size={16} />
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <button type="submit" className="jw-btn-primary" disabled={saving}>
+                      <Save size={16} />
+                      <span>{saving ? 'Menyimpan…' : profile ? 'Simpan perubahan' : 'Simpan Draf Profil'}</span>
+                    </button>
+                  )}
+                </MainContainer>
+
+                {!standalone && (
+                  <aside ref={scheduleSectionRef} className="jw-rail-col">
+                    {profile ? (
+                      <ScheduleManager profile={profile} onChanged={refreshOnboarding} />
+                    ) : (
+                      <div className="jw-card">
+                        <h2 className="jw-section-title">Jadwal praktik mingguan</h2>
+                        <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6 }}>
+                          Simpan draf profil praktik terlebih dahulu untuk menambahkan minimal 1 jadwal aktif.
+                        </p>
+                      </div>
+                    )}
+
+                    <button type="button" className="jw-btn-secondary" onClick={() => navigate('/psikolog')}>
+                      <Search size={16} />
+                      <span>Lihat halaman Cari Psikolog</span>
+                    </button>
+                  </aside>
+                )}
               </div>
-            </>
+              </div>
+            </div>
           )}
         </div>
       </main>

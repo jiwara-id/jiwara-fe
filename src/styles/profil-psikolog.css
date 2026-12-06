@@ -3,6 +3,26 @@
    (melengkapi psikolog.css: hero, spec-tag, dan container dipakai ulang)
    ========================================================================== */
 
+/* ---------- Standalone Psychologist Onboarding Sidebar Layout ---------- */
+.jw-ob-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .jw-ob-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .jw-ob-sidebar {
+    position: sticky;
+    top: 88px;
+  }
+}
+
 .pp-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -448,7 +468,27 @@
 
 /* --- Responsive ----------------------------------------------------------- */
 @media (max-width: 1100px) {
-  .pp-grid {
+  /* ---------- Standalone Psychologist Onboarding Sidebar Layout ---------- */
+.jw-ob-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .jw-ob-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .jw-ob-sidebar {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+.pp-grid {
     grid-template-columns: 1fr;
   }
 
