@@ -1,0 +1,412 @@
+/* ==========================================================================
+   Pembayaran (simulasi) — checkout, instruksi bayar, struk
+   Dipakai di BookingModal, EventDetailModal, dan halaman Janji Temu.
+   ========================================================================== */
+
+.pay-modal {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.pay-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pay-loading {
+  padding: 24px 0;
+  text-align: center;
+  font-size: 13.5px;
+  color: #8A968E;
+}
+
+.pay-error {
+  margin-bottom: 0;
+}
+
+.pay-item-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #23302A;
+}
+
+/* --- Rincian biaya ------------------------------------------------------- */
+.pay-breakdown,
+.pay-receipt {
+  background-color: #FAF6EF;
+  border: 1px solid #E7DFD3;
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #8A968E;
+}
+
+.pay-row span:last-child {
+  color: #23302A;
+  font-weight: 600;
+  text-align: right;
+}
+
+.pay-row-total {
+  padding-top: 8px;
+  border-top: 1px dashed #E7DFD3;
+  font-weight: 700;
+  color: #23302A;
+}
+
+.pay-row-total span:last-child {
+  color: #4F7259;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pay-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+/* --- Pilih metode -------------------------------------------------------- */
+.pay-method-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pay-method-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #8A968E;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pay-method-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.pay-method {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #E7DFD3;
+  border-radius: 10px;
+  background-color: #FAF6EF;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #23302A;
+  cursor: pointer;
+}
+
+.pay-method input {
+  accent-color: #4F7259;
+  margin: 0;
+}
+
+.pay-method.active {
+  background-color: #EAF1EA;
+  border-color: #4F7259;
+  color: #3E5B47;
+}
+
+.pay-method:focus-within {
+  outline: 2px solid #C9DCCF;
+  outline-offset: 1px;
+}
+
+.pay-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #b45309;
+}
+
+/* --- Instruksi bayar ----------------------------------------------------- */
+.pay-sim-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  background-color: #fef3c7;
+  color: #92400e;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.pay-amount-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #FAF6EF 0%, #EAF1EA 100%);
+  border: 1px solid #C9DCCF;
+  text-align: center;
+}
+
+.pay-amount-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5C6B62;
+}
+
+.pay-amount {
+  font-size: 24px;
+  font-weight: 800;
+  color: #23302A;
+}
+
+.pay-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3E5B47;
+}
+
+.pay-countdown.over {
+  color: #e11d48;
+}
+
+.pay-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #E7DFD3;
+  border-radius: 14px;
+}
+
+.pay-code-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #23302A;
+}
+
+.pay-qr {
+  width: 168px;
+  height: 168px;
+  border-radius: 8px;
+  border: 1px solid #E7DFD3;
+  shape-rendering: crispEdges;
+}
+
+.pay-code-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pay-code {
+  font-size: 16px;
+  font-weight: 800;
+  color: #23302A;
+  word-break: break-all;
+}
+
+.pay-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid #C9DCCF;
+  border-radius: 8px;
+  background-color: #FAF6EF;
+  color: #4F7259;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pay-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5C6B62;
+}
+
+.pay-details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4F7259;
+  margin-bottom: 8px;
+}
+
+.pay-sim-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 4px 14px rgba(5, 150, 105, 0.3);
+}
+
+.confirm-booking-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pay-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: #8A968E;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pay-link-btn:hover:not(:disabled) {
+  color: #4F7259;
+}
+
+.pay-success {
+  padding: 4px 0 0;
+}
+
+.pay-success svg {
+  color: #10b981;
+}
+
+/* --- Badge status pembayaran (kartu janji temu, panel admin) -------------- */
+.pay-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pay-status.pending { background: #fef3c7; color: #92400e; }
+.pay-status.paid { background: #dcfce7; color: #166534; }
+.pay-status.expired,
+.pay-status.cancelled { background: #FAF6EF; color: #5C6B62; }
+.pay-status.refunded { background: #ede9fe; color: #5b21b6; }
+
+.pay-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  font-size: 13px;
+  color: #92400e;
+}
+
+.pay-alert-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pay-alert.muted {
+  background-color: #FAF6EF;
+  border-color: #E7DFD3;
+  color: #5C6B62;
+}
+
+/* --- Panel admin ---------------------------------------------------------- */
+.pay-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pay-stat {
+  background: #ffffff;
+  border: 1px solid #E7DFD3;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pay-stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8A968E;
+}
+
+.pay-stat-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: #23302A;
+}
+
+.pay-stat.highlight {
+  background: linear-gradient(135deg, #FAF6EF 0%, #EAF1EA 100%);
+  border-color: #C9DCCF;
+}
+
+.pay-stat.highlight .pay-stat-value {
+  color: #3E5B47;
+}
+
+.pay-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.pay-split dt {
+  color: #8A968E;
+}
+
+.pay-split dd {
+  margin: 0;
+  font-weight: 700;
+  color: #23302A;
+}
+
+@media (max-width: 480px) {
+  .pay-amount {
+    font-size: 21px;
+  }
+
+  .pay-method-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

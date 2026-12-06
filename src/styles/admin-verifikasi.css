@@ -1,0 +1,614 @@
+/* ==========================================================================
+   Admin - Verifikasi Psikolog & Panel Admin
+   ========================================================================== */
+
+/* --- Layout mandiri (di luar dashboard) ----------------------------------- */
+.av-page {
+  min-height: 100vh;
+  background-color: #FAF6EF;
+  background-image: radial-gradient(#E7DFD3 0.75px, transparent 0.75px);
+  background-size: 24px 24px;
+}
+
+.av-page-nav {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.av-page-nav a {
+  text-decoration: none;
+}
+
+.av-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.av-page-content {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 32px 60px;
+}
+
+.av-gate-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.av-gate-card {
+  width: 100%;
+  max-width: 400px;
+  align-items: stretch;
+  text-align: center;
+  padding: 32px 28px;
+  box-sizing: border-box;
+}
+
+.av-gate-icon {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #EAF1EA;
+  color: #4F7259;
+}
+
+.av-gate-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #23302A;
+}
+
+.av-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.av-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #FAF6EF;
+  border-radius: 14px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.av-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5C6B62;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.av-tab.active {
+  background: #ffffff;
+  color: #3E5B47;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.av-tab-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #E7DFD3;
+  font-size: 12px;
+  color: #23302A;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.av-tab.active .av-tab-count {
+  background: #EAF1EA;
+  color: #3E5B47;
+}
+
+.av-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 240px;
+}
+
+.av-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 340px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #E7DFD3;
+  border-radius: 12px;
+  color: #8A968E;
+}
+
+.av-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: #23302A;
+}
+
+.av-search:focus-within {
+  border-color: #6E8B74;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+}
+
+.av-toast {
+  margin-bottom: 0;
+}
+
+.av-toast span {
+  flex: 1;
+}
+
+.av-toast-close {
+  display: inline-flex;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px;
+}
+
+/* --- Cards ---------------------------------------------------------------- */
+.av-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.av-card {
+  display: flex;
+  gap: 20px;
+  padding: 20px 22px;
+  background: #ffffff;
+  border: 1px solid #E7DFD3;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.av-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.av-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.av-name {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #23302A;
+}
+
+.av-location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #8A968E;
+}
+
+.av-date {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: #8A968E;
+}
+
+.av-license-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 12px 14px;
+  background: #FAF6EF;
+  border: 1px solid #E7DFD3;
+  border-radius: 12px;
+}
+
+.av-license-grid dt {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: #8A968E;
+}
+
+.av-license-grid dd {
+  margin: 3px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #23302A;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.av-license-grid em {
+  font-style: normal;
+  font-weight: 500;
+  color: #b45309;
+}
+
+.av-doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #4F7259;
+  text-decoration: none;
+}
+
+.av-doc-link:hover {
+  text-decoration: underline;
+}
+
+.av-bio {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #5C6B62;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --- Actions -------------------------------------------------------------- */
+.av-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 170px;
+  flex-shrink: 0;
+}
+
+.av-btn-approve,
+.av-btn-reject,
+.av-btn-reject-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.av-btn-approve {
+  border: none;
+  color: #ffffff;
+  background: linear-gradient(135deg, #4F7259 0%, #3E5B47 100%);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.22);
+}
+
+.av-btn-reject {
+  border: none;
+  color: #ffffff;
+  background: #dc2626;
+}
+
+.av-btn-reject-outline {
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  background: #ffffff;
+}
+
+.av-btn-reject-outline:hover:not(:disabled) {
+  background: #fef2f2;
+}
+
+.av-btn-approve:disabled,
+.av-btn-reject:disabled,
+.av-btn-reject-outline:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.av-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* --- Navigasi bagian & komunitas ------------------------------------------ */
+.av-section-nav {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding-bottom: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #E7DFD3;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.av-section-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.av-section-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px 12px 0 0;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8A968E;
+  cursor: pointer;
+  margin-bottom: -9px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.av-section-btn:hover {
+  color: #3E5B47;
+}
+
+.av-section-btn.active {
+  color: #3E5B47;
+  background: #ffffff;
+  border-color: #E7DFD3;
+  border-bottom-color: #ffffff;
+  box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.02);
+}
+
+.av-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.av-inline-form {
+  gap: 14px;
+}
+
+.av-inline-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.av-cat-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #23302A;
+  min-width: 160px;
+}
+
+.av-cat-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #FAF6EF;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8A968E;
+}
+
+.av-cat-status.on {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.av-name svg {
+  vertical-align: -2px;
+  color: #dc2626;
+}
+
+.av-reported-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid #E7DFD3;
+  border-radius: 0 12px 12px 0;
+  background: #FAF6EF;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #23302A;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.av-reported-content strong {
+  color: #23302A;
+}
+
+.av-content-status {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.av-content-status.hidden,
+.av-content-status.deleted {
+  background: #FAF6EF;
+  color: #5C6B62;
+}
+
+/* --- Responsive Media Queries (Mobile, Tablet, Desktop) -------------------- */
+
+@media (max-width: 1024px) {
+  .av-page-content {
+    padding: 0 24px 40px;
+  }
+
+  .av-page-nav {
+    padding: 16px 24px;
+  }
+}
+
+@media (max-width: 840px) {
+  .av-page-content {
+    padding: 0 16px 32px;
+  }
+
+  .av-page-nav {
+    padding: 14px 16px;
+  }
+
+  .av-nav-right {
+    gap: 10px;
+  }
+
+  .av-nav-right .brand-name {
+    display: none;
+  }
+
+  .av-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .av-toolbar-right {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .av-search {
+    max-width: none;
+  }
+
+  .av-card {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .av-card-actions {
+    width: 100%;
+    flex-direction: row;
+    gap: 10px;
+  }
+
+  .av-card-actions > button {
+    flex: 1;
+  }
+
+  .av-license-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .av-page-nav {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .auth-back-btn span {
+    font-size: 12px;
+  }
+
+  .av-tabs {
+    width: 100%;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .av-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .av-tab {
+    flex: 1;
+    justify-content: center;
+    white-space: nowrap;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+
+  .av-card-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .av-date {
+    font-size: 11px;
+  }
+
+  .av-gate-card {
+    padding: 24px 18px;
+  }
+
+  .av-section-btn {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  .av-page-nav {
+    align-items: center;
+  }
+
+  .auth-back-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .av-card-actions {
+    flex-direction: column;
+  }
+
+  .av-card-actions > button {
+    width: 100%;
+  }
+}

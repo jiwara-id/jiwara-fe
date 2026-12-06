@@ -1,0 +1,135 @@
+import { useEffect, useState } from 'react';
+import { Routes, Route, Outlet, Navigate } from 'react-router-dom';
+import HomePage from '../pages/HomePage';
+import OnboardingPage from '../pages/OnboardingPage';
+import LoginPage from '../pages/LoginPage';
+import RegisterPage from '../pages/RegisterPage';
+import AuthCallbackPage from '../pages/AuthCallbackPage';
+import DashboardPage from '../pages/DashboardPage';
+import MoodReflectionPage from '../pages/MoodReflectionPage';
+import MessagesPage from '../pages/MessagesPage';
+import KomunitasPage from '../pages/KomunitasPage';
+import PostDetailPage from '../pages/PostDetailPage';
+import PsikologPage from '../pages/PsikologPage';
+import PsychologistDetailPage from '../pages/PsychologistDetailPage';
+import JanjiTemuPage from '../pages/JanjiTemuPage';
+import EventsPage from '../pages/EventsPage';
+import ProfilPsikologPage from '../pages/ProfilPsikologPage';
+import AdminVerifikasiPage from '../pages/AdminVerifikasiPage';
+import ProfilePage from '../pages/ProfilePage';
+import SettingsPage from '../pages/SettingsPage';
+import BantuanKrisisPage from '../pages/BantuanKrisisPage';
+import NotFoundPage from '../pages/NotFoundPage';
+import DashboardLayout from '../components/dashboard/navigation/DashboardLayout';
+
+function useIsMobileOrPwa() {
+  const getMatch = () => {
+    if (typeof window === 'undefined') return false;
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const isPwa =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    return isMobile || isPwa;
+  };
+
+  const [mobileOrPwa, setMobileOrPwa] = useState(getMatch);
+
+  useEffect(() => {
+    const mobileMq = window.matchMedia('(max-width: 768px)');
+    const pwaMq = window.matchMedia('(display-mode: standalone)');
+    const update = () => setMobileOrPwa(mobileMq.matches || pwaMq.matches || window.navigator.standalone === true);
+
+    mobileMq.addEventListener('change', update);
+    pwaMq.addEventListener('change', update);
+    return () => {
+      mobileMq.removeEventListener('change', update);
+      pwaMq.removeEventListener('change', update);
+    };
+  }, []);
+
+  return mobileOrPwa;
+}
+
+function DashboardLayoutWrapper({ user, onLogout, onUpdateUser }) {
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return (
+    <DashboardLayout user={user} onLogout={onLogout} onUpdateUser={onUpdateUser}>
+      <Outlet />
+    </DashboardLayout>
+  );
+}
+
+export default function AppRoutes({ user, onAuthSuccess, onLogout, onUpdateUser }) {
+  const isMobileOrPwa = useIsMobileOrPwa();
+
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          isMobileOrPwa ? (
+            user ? <Navigate to="/dashboard" replace /> : <OnboardingPage />
+          ) : (
+            <HomePage user={user} onLogout={onLogout} />
+          )
+        }
+      />
+      <Route
+        path="/onboarding"
+        element={
+          user ? (
+            <Navigate to="/dashboard" replace />
+          ) : isMobileOrPwa ? (
+            <OnboardingPage />
+          ) : (
+            <Navigate to="/" replace />
+          )
+        }
+      />
+      <Route
+        path="/login"
+        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage onAuthSuccess={onAuthSuccess} />}
+      />
+      <Route
+        path="/register"
+        element={user ? <Navigate to="/dashboard" replace /> : <RegisterPage onAuthSuccess={onAuthSuccess} />}
+      />
+      <Route path="/auth/callback" element={<AuthCallbackPage onAuthSuccess={onAuthSuccess} />} />
+      <Route path="/admin" element={<AdminVerifikasiPage />} />
+
+      {/* Krisis selalu dapat diakses, baik sudah maupun belum login */}
+      <Route
+        path="/krisis"
+        element={
+          user ? (
+            <DashboardLayout user={user} onLogout={onLogout} onUpdateUser={onUpdateUser}>
+              <BantuanKrisisPage user={user} />
+            </DashboardLayout>
+          ) : (
+            <BantuanKrisisPage standalone />
+          )
+        }
+      />
+
+      {/* Shared Dashboard Layout Shell */}
+      <Route element={<DashboardLayoutWrapper user={user} onLogout={onLogout} onUpdateUser={onUpdateUser} />}>
+        <Route path="/dashboard" element={<DashboardPage user={user} onLogout={onLogout} />} />
+        <Route path="/mood" element={<MoodReflectionPage user={user} onLogout={onLogout} />} />
+        <Route path="/pesan" element={<MessagesPage user={user} onLogout={onLogout} />} />
+        <Route path="/komunitas" element={<KomunitasPage user={user} onLogout={onLogout} />} />
+        <Route path="/komunitas/:id" element={<PostDetailPage user={user} />} />
+        <Route path="/psikolog" element={<PsikologPage user={user} onLogout={onLogout} />} />
+        <Route path="/psikolog/:id" element={<PsychologistDetailPage user={user} />} />
+        <Route path="/janji-temu" element={<JanjiTemuPage user={user} onLogout={onLogout} />} />
+        <Route path="/events" element={<EventsPage user={user} onLogout={onLogout} />} />
+        <Route path="/profil-praktik" element={<ProfilPsikologPage user={user} onLogout={onLogout} onUpdateUser={onUpdateUser} />} />
+        <Route path="/profil" element={<ProfilePage user={user} onLogout={onLogout} />} />
+        <Route path="/pengaturan" element={<SettingsPage user={user} onUpdateUser={onUpdateUser} />} />
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}
