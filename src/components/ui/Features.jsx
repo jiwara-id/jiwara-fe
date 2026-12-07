@@ -21,7 +21,7 @@ export default function Features() {
         'Akses materi relaksasi dan modul pendamping kapan saja, disesuaikan dengan ritme dan waktu luang Anda.',
       linkText: 'Jelajahi Ruang Dengar',
       href: '#spesialisasi',
-      tone: 'cream',
+      tone: 'sage',
     },
     {
       icon: <ShieldCheck size={24} className="feature-icon" />,
