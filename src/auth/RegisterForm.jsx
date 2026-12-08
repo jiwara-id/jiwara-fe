@@ -118,7 +118,7 @@ export default function RegisterForm({ onSwitchToLogin, onSuccess, onNeedsConfir
         {role === 'doctor' && (
           <div className="jw-alert info" style={{ marginBottom: 14, fontSize: 12.5 }}>
             <span>
-              Akun baru dimulai sebagai <strong>Pengguna</strong>. Setelah masuk, lengkapi dokumen HIMPSI/SIPP &amp; jadwal di menu <strong>Mitra Psikolog</strong> untuk diverifikasi admin.
+              Akun baru dimulai sebagai <strong>Pengguna</strong>. Setelah mendaftar, formulir onboarding Mitra Psikolog terbuka otomatis. Lengkapi dokumen HIMPSI/SIPP &amp; jadwal untuk diverifikasi admin.
             </span>
           </div>
         )}

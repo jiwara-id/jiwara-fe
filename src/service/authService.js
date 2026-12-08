@@ -67,8 +67,8 @@ export const loginService = async ({ email, password, role, rememberMe = true })
     const profile = await fetchProfile(session.access_token);
     const user = toUser(profile, session.user.email);
 
-    // Akun baru / belum terverifikasi ber-role USER; arahkan ke onboarding psikolog bila masuk lewat tab Psikolog,
-    // baru mendaftar sebagai Mitra Psikolog (verif email), atau punya draf onboarding yang belum selesai.
+    // Akun ber-role USER yang masuk lewat tab Mitra Psikolog diarahkan ke onboarding psikolog.
+    // Begitu juga pendaftar yang masih punya proses onboarding berjalan.
     const isPendingPsychologist = consumePendingPsychologistEmail(session.user.email);
     let shouldGoOnboarding = profile.role === 'USER' && (role === 'doctor' || isPendingPsychologist);
     if (!shouldGoOnboarding && profile.role === 'USER') {
@@ -110,7 +110,7 @@ function consumePendingPsychologistEmail(email) {
 async function hasUnfinishedPsychologistOnboarding(accessToken) {
   try {
     const onboarding = await apiRequest('/psychologists/me/onboarding', { token: accessToken });
-    return onboarding?.status === 'DRAFT' || onboarding?.status === 'REJECTED';
+    return ['DRAFT', 'PENDING', 'REJECTED'].includes(onboarding?.status);
   } catch {
     return false;
   }

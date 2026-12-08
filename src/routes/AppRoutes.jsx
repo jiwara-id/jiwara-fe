@@ -22,6 +22,9 @@ import SettingsPage from '../pages/SettingsPage';
 import BantuanKrisisPage from '../pages/BantuanKrisisPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import DashboardLayout from '../components/dashboard/navigation/DashboardLayout';
+import { getMyPsychologistOnboarding } from '../service/psychologistService';
+
+const PSYCHOLOGIST_AREA_STATUSES = ['DRAFT', 'PENDING', 'REJECTED', 'VERIFIED'];
 
 function useIsMobileOrPwa() {
   const getMatch = () => {
@@ -59,6 +62,60 @@ function DashboardLayoutWrapper({ user, onLogout, onUpdateUser }) {
     <DashboardLayout user={user} onLogout={onLogout} onUpdateUser={onUpdateUser}>
       <Outlet />
     </DashboardLayout>
+  );
+}
+
+/**
+ * `/profil-praktik` hanya untuk psikolog terverifikasi atau pendaftar yang sudah mulai onboarding.
+ * Pengguna murni diarahkan kembali ke dashboard; `/onboarding-psikolog` tetap jadi pintu pengajuan.
+ */
+function PsychologistAreaGuard({ user, onLogout, onUpdateUser }) {
+  const isDoctor = user?.role === 'doctor';
+  const [onboardingStatus, setOnboardingStatus] = useState(null);
+
+  useEffect(() => {
+    if (!user || isDoctor) return undefined;
+
+    let cancelled = false;
+    getMyPsychologistOnboarding()
+      .then((onboarding) => {
+        if (!cancelled) setOnboardingStatus(onboarding?.status || 'UNKNOWN');
+      })
+      .catch(() => {
+        if (!cancelled) setOnboardingStatus('UNKNOWN');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isDoctor, user]);
+
+  const allowed = !user
+    ? false
+    : isDoctor
+      ? true
+      : onboardingStatus === null
+        ? null
+        : PSYCHOLOGIST_AREA_STATUSES.includes(onboardingStatus);
+
+  if (allowed === null) {
+    return (
+      <div className="jw-content" style={{ paddingTop: 24 }}>
+        <div className="jw-skeleton" style={{ height: 220 }} />
+      </div>
+    );
+  }
+
+  if (!allowed) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return (
+    <ProfilPsikologPage
+      user={user}
+      onLogout={onLogout}
+      onUpdateUser={onUpdateUser}
+    />
   );
 }
 
@@ -135,7 +192,7 @@ export default function AppRoutes({ user, postAuthRedirect, onAuthSuccess, onLog
         <Route path="/psikolog/:id" element={<PsychologistDetailPage user={user} />} />
         <Route path="/janji-temu" element={<JanjiTemuPage user={user} onLogout={onLogout} />} />
         <Route path="/events" element={<EventsPage user={user} onLogout={onLogout} />} />
-        <Route path="/profil-praktik" element={<ProfilPsikologPage user={user} onLogout={onLogout} onUpdateUser={onUpdateUser} />} />
+        <Route path="/profil-praktik" element={<PsychologistAreaGuard user={user} onLogout={onLogout} onUpdateUser={onUpdateUser} />} />
         <Route path="/profil" element={<ProfilePage user={user} onLogout={onLogout} />} />
         <Route path="/pengaturan" element={<SettingsPage user={user} onUpdateUser={onUpdateUser} />} />
       </Route>
