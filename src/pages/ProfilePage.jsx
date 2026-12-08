@@ -68,12 +68,16 @@ export default function ProfilePage({ user, onLogout }) {
       desc: 'Anonimitas komunitas dan data pribadi',
       onClick: () => navigate('/pengaturan?tab=privasi'),
     },
-    {
-      icon: Stethoscope,
-      label: user?.role === 'doctor' ? 'Profil praktik psikolog' : 'Daftar / status mitra psikolog',
-      desc: user?.role === 'doctor' ? 'Kelola jadwal, tarif, dan info praktik' : 'Ajukan verifikasi sebagai psikolog Jiwara',
-      onClick: () => navigate('/profil-praktik'),
-    },
+    ...(user?.role === 'doctor'
+      ? [
+          {
+            icon: Stethoscope,
+            label: 'Profil praktik psikolog',
+            desc: 'Kelola jadwal, tarif, dan info praktik',
+            onClick: () => navigate('/profil-praktik'),
+          },
+        ]
+      : []),
     {
       icon: CalendarPlus,
       label: 'Pengajuan event saya',

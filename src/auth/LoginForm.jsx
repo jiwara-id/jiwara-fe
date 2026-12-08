@@ -82,7 +82,7 @@ export default function LoginForm({ onSwitchToRegister, onSuccess, notice, initi
             onClick={() => setRole('doctor')}
           >
             <Stethoscope size={15} />
-            <span>Psikolog</span>
+            <span>Mitra Psikolog</span>
           </button>
         </div>
 

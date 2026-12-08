@@ -47,10 +47,10 @@ export default function DashboardSidebar({
     { id: 'events', label: 'Events', path: '/events', icon: Calendar },
   ];
 
-  if (isDoctor || user?.role === 'user') {
+  if (isDoctor) {
     navItems.push({
       id: 'profil-praktik',
-      label: isDoctor ? 'Profil Praktik' : 'Mitra Psikolog',
+      label: 'Profil Praktik',
       path: '/profil-praktik',
       icon: Stethoscope,
     });
