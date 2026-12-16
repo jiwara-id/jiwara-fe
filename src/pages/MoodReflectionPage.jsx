@@ -86,10 +86,11 @@ export default function MoodReflectionPage() {
   };
 
   const handleSaveMood = async (data) => {
-    await saveTodayMood(data);
-    setLoadingMonth(true);
-    setLoadingTrend(true);
+    const log = await saveTodayMood(data);
+    // Reload kalender dan tren tanpa mengosongkan kartu, supaya feedback
+    // yang baru diminta tetap terlihat.
     setReloadKey((k) => k + 1);
+    return log;
   };
 
   const handleSaveReflection = async (e) => {
