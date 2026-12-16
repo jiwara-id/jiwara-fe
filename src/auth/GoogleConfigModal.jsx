@@ -4,15 +4,31 @@ import BottomSheetModal from '../components/common/BottomSheetModal';
 
 export default function GoogleConfigModal({ isOpen, onClose }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState('');
 
-  const callbackUrl = 'https://leezlcfaeqwvplckhgtk.supabase.co/auth/v1/callback';
-  const supabaseProjectUrl = 'https://supabase.com/dashboard/project/leezlcfaeqwvplckhgtk/auth/providers';
+  // Project ref diturunkan dari env, bukan ditulis manual, supaya modal tidak
+  // pernah menunjuk project Supabase yang berbeda dari yang dipakai aplikasi.
+  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+  const projectRef = supabaseUrl.match(/^https:\/\/([a-z0-9]+)\.supabase\.co$/)?.[1] || '';
+  const callbackUrl = projectRef ? `${supabaseUrl}/auth/v1/callback` : '';
+  const supabaseProjectUrl = projectRef
+    ? `https://supabase.com/dashboard/project/${projectRef}/auth/providers`
+    : 'https://supabase.com/dashboard/projects';
   const googleConsoleUrl = 'https://console.cloud.google.com/apis/credentials';
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(callbackUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    if (!callbackUrl) {
+      setCopyError('VITE_SUPABASE_URL belum diisi, callback URL tidak bisa ditentukan.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(callbackUrl);
+      setCopied(true);
+      setCopyError('');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError('Browser menolak akses clipboard. Salin URL di atas secara manual.');
+    }
   };
 
   return (
@@ -43,12 +59,17 @@ export default function GoogleConfigModal({ isOpen, onClose }) {
         <div className="jw-card-sm">
           <div style={{ fontSize: 13.5, fontWeight: 700 }}>2. Masukkan Authorized Redirect URI</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, background: 'var(--bg-page)', padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-color)' }}>
-            <code style={{ fontSize: 11.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{callbackUrl}</code>
+            <code style={{ fontSize: 11.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {callbackUrl || 'VITE_SUPABASE_URL belum diisi'}
+            </code>
             <button type="button" className="jw-btn-secondary jw-btn-sm" onClick={handleCopy}>
               {copied ? <Check size={14} /> : <Copy size={14} />}
               <span>{copied ? 'Tersalin' : 'Salin'}</span>
             </button>
           </div>
+          {copyError && (
+            <div className="jw-alert error" style={{ marginTop: 8 }}>{copyError}</div>
+          )}
         </div>
 
         <div className="jw-card-sm">

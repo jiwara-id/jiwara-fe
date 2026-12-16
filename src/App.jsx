@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppRoutes from './routes/AppRoutes';
-import { getCachedUser, restoreSession, logoutService } from './service/authService';
+import { clearOAuthIntent, getCachedUser, restoreSession, logoutService } from './service/authService';
 import LogoutConfirmModal from './components/common/LogoutConfirmModal';
 import './App.css';
 
@@ -23,20 +23,22 @@ function App() {
     };
   }, []);
 
-  const handleAuthSuccess = (userData) => {
+  const handleAuthSuccess = useCallback((userData) => {
     const { redirectTo, ...cleanUser } = userData || {};
     const target = redirectTo || '/dashboard';
+    // Niat daftar psikolog baru boleh dihapus setelah tujuannya dipakai.
+    clearOAuthIntent();
     setPostAuthRedirect(target);
     setUser(cleanUser);
     navigate(target, { replace: true });
-  };
+  }, [navigate]);
 
-  const handleUpdateUser = (updatedUserData) => {
+  const handleUpdateUser = useCallback((updatedUserData) => {
     setUser((prev) => ({
       ...prev,
       ...updatedUserData,
     }));
-  };
+  }, []);
 
   const handleLogoutRequest = () => {
     setShowLogoutModal(true);
