@@ -504,7 +504,9 @@ function UserDashboard({ user }) {
   const handleSaveMood = async (data) => {
     const log = await saveTodayMood(data);
     setLogs((prev) => ({ ...prev, [log.dateKey]: log }));
-    setSheetOpen(false);
+    // Sheet dibiarkan terbuka supaya feedback check-in langsung terbaca;
+    // user menutupnya lewat tombol tutup atau backdrop.
+    return log;
   };
 
   const openMoodSheet = (moodId = 'Tenang') => {

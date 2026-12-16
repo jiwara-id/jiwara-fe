@@ -1,7 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sun, Heart, Cloud, CloudRain, Wind, Zap, AlertCircle, Lock, ArrowRight } from 'lucide-react';
-import { FACTORS, intensityLabel, formatWibTime } from '../../../service/moodService';
+import {
+  FACTORS,
+  intensityLabel,
+  formatWibTime,
+  getMoodFeedback,
+  requestMoodFeedback,
+  wibDateKey,
+} from '../../../service/moodService';
 import { useToast } from '../../../context/ToastContext';
 
 const MOOD_OPTIONS = [
@@ -12,6 +19,90 @@ const MOOD_OPTIONS = [
   { id: 'Cemas', label: 'Berat', icon: Wind, bg: '#F6E3D8' },
   { id: 'Lelah', label: 'Lelah', icon: Zap, bg: '#F6E3D8' },
 ];
+
+function MoodFeedbackBlock({ feedback, loading, error, onRequest, onOpenCrisis }) {
+  if (loading) {
+    return (
+      <div style={{ background: 'var(--bg-page)', border: '1px solid var(--border-color)', borderRadius: 16, padding: 16 }}>
+        <span className="jw-kicker">Untukmu</span>
+        <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 6 }}>
+          Menyusun feedback dari catatanmu...
+        </p>
+        <div className="jw-skeleton" style={{ height: 10, marginTop: 10 }} />
+        <div className="jw-skeleton" style={{ height: 10, width: '78%', marginTop: 6 }} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="jw-alert error">
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <AlertCircle size={16} />
+          <span>{error}</span>
+        </span>
+        <button type="button" style={{ fontWeight: 700, textDecoration: 'underline' }} onClick={onRequest}>
+          Coba lagi
+        </button>
+      </div>
+    );
+  }
+
+  if (!feedback) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <button
+          type="button"
+          className="jw-btn-secondary jw-btn-sm"
+          style={{ alignSelf: 'flex-start' }}
+          onClick={onRequest}
+        >
+          Minta feedback untuk check-in ini
+        </button>
+        <span style={{ fontSize: 11.5, color: 'var(--text-light)' }}>
+          Feedback dibuat dari mood, intensitas, pemicu, dan catatanmu.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background: 'var(--bg-page)', border: '1px solid var(--border-color)', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <span className="jw-kicker">Untukmu</span>
+        <p style={{ marginTop: 6, fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-main)' }}>{feedback.ringkasan}</p>
+      </div>
+
+      <div>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--primary)' }}>
+          Langkah kecil hari ini
+        </span>
+        <p style={{ marginTop: 2, fontSize: 13, lineHeight: 1.6, color: 'var(--text-main)' }}>{feedback.saran}</p>
+      </div>
+
+      {feedback.pertanyaan_refleksi && (
+        <p style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-muted)', fontStyle: 'italic' }}>
+          {feedback.pertanyaan_refleksi}
+        </p>
+      )}
+
+      {feedback.mode === 'care' && (
+        <div className="jw-alert warning">
+          <span>Kalau terasa berat, kamu bisa bicara dengan orang yang siap membantu sekarang.</span>
+          <button type="button" style={{ fontWeight: 700, textDecoration: 'underline', whiteSpace: 'nowrap' }} onClick={onOpenCrisis}>
+            Bantuan krisis
+          </button>
+        </div>
+      )}
+
+      <span style={{ fontSize: 11.5, color: 'var(--text-light)' }}>
+        {feedback.source === 'fallback'
+          ? 'Disusun dari panduan Jiwara karena layanan AI sedang tidak tersedia. Bukan pengganti psikolog.'
+          : 'Dibantu AI, bukan pengganti psikolog.'}
+      </span>
+    </div>
+  );
+}
 
 export default function MoodCheckInCard({
   todayLog,
@@ -30,16 +121,68 @@ export default function MoodCheckInCard({
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [feedbackById, setFeedbackById] = useState({});
+  const [feedbackErrorById, setFeedbackErrorById] = useState({});
+  const [feedbackLoadingId, setFeedbackLoadingId] = useState(null);
+  const [localLog, setLocalLog] = useState(null);
+  const [sessionDateKey] = useState(() => wibDateKey());
+  const activeLog = todayLog ?? (localLog?.dateKey === sessionDateKey ? localLog : null);
+  const todayLogId = activeLog?.id ?? null;
+
+  useEffect(() => {
+    if (!todayLogId) return undefined;
+    let cancelled = false;
+    getMoodFeedback(todayLogId)
+      .then((data) => {
+        if (cancelled) return;
+        // Hasil generate yang sudah ada tidak boleh ditimpa nilai kosong dari GET.
+        setFeedbackById((prev) => (prev[todayLogId] ? prev : { ...prev, [todayLogId]: data }));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFeedbackErrorById((prev) => ({
+          ...prev,
+          [todayLogId]: err.message || 'Gagal memuat feedback.',
+        }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [todayLogId]);
+
+  const loadFeedback = async (moodId) => {
+    if (!moodId) return;
+    setFeedbackLoadingId(moodId);
+    setFeedbackErrorById((prev) => ({ ...prev, [moodId]: '' }));
+    try {
+      const data = await requestMoodFeedback(moodId);
+      setFeedbackById((prev) => ({ ...prev, [moodId]: data }));
+    } catch (err) {
+      setFeedbackErrorById((prev) => ({
+        ...prev,
+        [moodId]: err.message || 'Gagal membuat feedback. Coba lagi nanti.',
+      }));
+    } finally {
+      setFeedbackLoadingId(null);
+    }
+  };
+
+  const feedback = todayLogId ? feedbackById[todayLogId] ?? null : null;
+  const feedbackError = todayLogId ? feedbackErrorById[todayLogId] ?? '' : '';
+  const feedbackLoading =
+    Boolean(todayLogId) &&
+    (feedbackLoadingId === todayLogId ||
+      (!(todayLogId in feedbackById) && !(todayLogId in feedbackErrorById)));
 
   if (initialMood && initialMood !== prevInitialMood) {
     setPrevInitialMood(initialMood);
     setSelectedMood(initialMood);
   }
 
-  const locked = Boolean(todayLog);
-  const shownMood = locked ? todayLog.mood : selectedMood;
-  const shownIntensity = locked ? todayLog.intensity : intensity;
-  const shownFactors = locked ? todayLog.factors : selectedFactors;
+  const locked = Boolean(activeLog);
+  const shownMood = locked ? activeLog.mood : selectedMood;
+  const shownIntensity = locked ? activeLog.intensity : intensity;
+  const shownFactors = locked ? activeLog.factors : selectedFactors;
 
   const toggleFactor = (factor) => {
     setSelectedFactors((prev) =>
@@ -52,8 +195,10 @@ export default function MoodCheckInCard({
     setSaving(true);
     setError('');
     try {
-      await onSave({ mood: selectedMood, intensity, factors: selectedFactors, note });
+      const saved = await onSave({ mood: selectedMood, intensity, factors: selectedFactors, note });
+      if (saved) setLocalLog(saved);
       showToast('Check-in mood hari ini tersimpan.');
+      if (saved?.id) loadFeedback(saved.id);
     } catch (err) {
       setError(err.message || 'Gagal menyimpan catatan mood.');
     } finally {
@@ -72,7 +217,7 @@ export default function MoodCheckInCard({
             </h2>
             <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
               {locked
-                ? `Tercatat pukul ${formatWibTime(todayLog.timestamp)}. Kamu bisa mencatat lagi besok.`
+                ? `Tercatat pukul ${formatWibTime(activeLog.timestamp)}. Kamu bisa mencatat lagi besok.`
                 : 'Tidak ada jawaban salah. Dengarkan perasaanmu pelan-pelan.'}
             </p>
           </div>
@@ -202,10 +347,10 @@ export default function MoodCheckInCard({
                   padding: '12px 14px',
                   fontSize: 13,
                   color: 'var(--text-muted)',
-                  fontStyle: todayLog.note ? 'normal' : 'italic',
+                  fontStyle: activeLog.note ? 'normal' : 'italic',
                 }}
               >
-                {todayLog.note ? `“${todayLog.note}”` : 'Tidak ada catatan tambahan hari ini.'}
+                {activeLog.note ? `“${activeLog.note}”` : 'Tidak ada catatan tambahan hari ini.'}
               </div>
             ) : (
               <textarea
@@ -218,6 +363,16 @@ export default function MoodCheckInCard({
               />
             )}
           </div>
+
+          {locked && activeLog && (
+            <MoodFeedbackBlock
+              feedback={feedback}
+              loading={feedbackLoading}
+              error={feedbackError}
+              onRequest={() => loadFeedback(todayLogId)}
+              onOpenCrisis={() => navigate('/krisis')}
+            />
+          )}
 
           {error && (
             <div className="jw-alert error">

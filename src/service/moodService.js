@@ -120,6 +120,22 @@ export const saveTodayMood = async ({ mood, intensity, factors = [], note = '' }
   }
 };
 
+// --- Feedback AI setelah check-in -------------------------------------------
+// Feedback digenerate sekali per check-in (POST) lalu di-cache di backend.
+// GET hanya membaca hasil yang sudah ada, tanpa memanggil Gemini.
+
+export const getMoodFeedback = async (moodId) => {
+  try {
+    return await apiRequest(`/wellness/moods/${moodId}/feedback`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+};
+
+export const requestMoodFeedback = (moodId) =>
+  apiRequest(`/wellness/moods/${moodId}/feedback`, { method: 'POST' });
+
 // --- Refleksi (jurnal) ------------------------------------------------------
 
 export const REFLECTION_PROMPTS = [
