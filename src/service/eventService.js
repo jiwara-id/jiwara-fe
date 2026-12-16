@@ -7,6 +7,9 @@
 import { apiRequest, ApiError } from './apiClient';
 
 export const listUpcomingEvents = async () => apiRequest('/events?upcoming_only=true&limit=100');
+// Landing page anonim: endpoint ini tanpa login dan tanpa data pribadi.
+export const listPublicEvents = async ({ limit = 3 } = {}) =>
+  apiRequest(`/events/public?limit=${limit}`, { auth: false });
 export const listMyRegistrations = async () => apiRequest('/events/me/registrations');
 export const getEvent = async (eventId) => apiRequest(`/events/${eventId}`);
 

@@ -1,52 +1,137 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Calendar, ArrowRight } from 'lucide-react';
+import {
+  formatEventDay,
+  formatEventTime,
+  formatPrice,
+  isFree,
+  listPublicEvents,
+  normalizeImageUrl,
+} from '../../service/eventService';
+
+const MAX_CARDS = 3;
+const FALLBACK_DESCRIPTION = 'Detail lengkap tersedia di halaman event.';
+
+function toCard(event) {
+  const sisa = event.sisa_kursi;
+  let note = '';
+  if (!event.pendaftaran_dibuka) {
+    note = 'Pendaftaran ditutup';
+  } else if (typeof sisa === 'number' && sisa > 0 && sisa <= 10) {
+    note = `Sisa ${sisa} kursi`;
+  }
+  return {
+    id: event.id_event,
+    image: normalizeImageUrl(event.gambar_url),
+    day: formatEventDay(event.tanggal_mulai),
+    time: formatEventTime(event.tanggal_mulai, event.tanggal_selesai),
+    category: event.type === 'OFFLINE' ? 'Tatap Muka' : 'Online',
+    lokasi: event.lokasi || '',
+    title: event.judul,
+    description: (event.deskripsi || '').trim() || FALLBACK_DESCRIPTION,
+    price: formatPrice(event.harga),
+    isFree: isFree(event),
+    note,
+  };
+}
+
+function EventImage({ card, className, badge, pill }) {
+  const wrapClass = `event-img-wrap ${className}`;
+  if (!card.image) {
+    return (
+      <div
+        className={wrapClass}
+        aria-hidden="true"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'linear-gradient(135deg, var(--primary-light), var(--cream, #f3ede1))',
+          color: 'var(--primary)',
+          minHeight: 160,
+        }}
+      >
+        <Calendar size={28} />
+      </div>
+    );
+  }
+  return (
+    <div className={wrapClass}>
+      <img src={card.image} alt={`Poster ${card.title}`} className="event-img" loading="lazy" />
+      {badge && (
+        <div className="event-date-badge">
+          <Calendar size={13} />
+          <span>{badge}</span>
+        </div>
+      )}
+      {pill && <span className="event-spotlight-pill">{pill}</span>}
+    </div>
+  );
+}
+
+function PriceNote({ card }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <span className={`event-price ${card.isFree ? 'free' : ''}`}>{card.price}</span>
+      {card.note && <span className="event-date-inline">{card.note}</span>}
+    </span>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="events-editorial-layout">
+      <article className="event-card event-card-spotlight" aria-hidden="true">
+        <div className="jw-skeleton" style={{ height: 220, borderRadius: 16 }} />
+        <div className="event-card-body event-body-spotlight">
+          <div className="jw-skeleton" style={{ height: 12, width: '32%', marginBottom: 10 }} />
+          <div className="jw-skeleton" style={{ height: 22, width: '78%', marginBottom: 10 }} />
+          <div className="jw-skeleton" style={{ height: 12, width: '92%' }} />
+        </div>
+      </article>
+      <div className="events-secondary-stack">
+        {[0, 1].map((i) => (
+          <article className="event-card event-card-horizontal" key={i} aria-hidden="true">
+            <div className="jw-skeleton" style={{ height: 96, width: 130, borderRadius: 14 }} />
+            <div className="event-card-body event-body-side">
+              <div className="jw-skeleton" style={{ height: 12, width: '40%', marginBottom: 10 }} />
+              <div className="jw-skeleton" style={{ height: 18, width: '80%', marginBottom: 8 }} />
+              <div className="jw-skeleton" style={{ height: 12, width: '60%' }} />
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function EventsSection() {
-  const events = [
-    {
-      image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=600&auto=format&fit=crop&q=80',
-      dateTime: 'Senin, 15 Sept • 19:00 WIB',
-      category: 'Webinar & Workshop',
-      title: 'Mengatasi Stress dan Burnout Kerja',
-      description: 'Sesi edukasi praktis mengenai manajemen beban kerja dan teknik pelepasan penat harian.',
-      price: 'Daftar Gratis Terbatas',
-      isFree: true,
-    },
-    {
-      image: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=600&auto=format&fit=crop&q=80',
-      dateTime: 'Kamis, 18 Sept • 15:00 WIB',
-      category: 'Sesi Terpandu',
-      title: 'Mindfulness & Self-Compassion 101',
-      description: 'Latihan kesadaran penuh untuk menerima dan mengasihi diri di tengah situasi sulit.',
-      price: 'Rp 50.000',
-      isFree: false,
-    },
-    {
-      image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=600&auto=format&fit=crop&q=80',
-      dateTime: 'Sabtu, 20 Sept • 10:00 WIB',
-      category: 'Komunitas',
-      title: 'Mengatasi Kecemasan Sosial',
-      description: 'Diskusi kelompok terarah bersama profesional untuk meningkatkan rasa percaya diri.',
-      price: 'Rp 75.000',
-      isFree: false,
-    },
-    {
-      image: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600&auto=format&fit=crop&q=80',
-      dateTime: 'Minggu, 21 Sept • 16:00 WIB',
-      category: 'Jurnal & Refleksi',
-      title: 'Seni Menulis Jurnal untuk Meredakan Overthinking',
-      description: 'Panduan menulis reflektif sore hari untuk mengurai pikiran berlebih dan menenangkan batin.',
-      price: 'Daftar Gratis Terbatas',
-      isFree: true,
-    },
-  ];
+  const [cards, setCards] = useState(null);
+  const [failed, setFailed] = useState(false);
 
-  const [featured, ...secondaryEvents] = events;
+  useEffect(() => {
+    let cancelled = false;
+    listPublicEvents({ limit: MAX_CARDS })
+      .then((events) => {
+        if (!cancelled) setCards(events.map(toCard));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFailed(true);
+        setCards([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const [featured, ...secondaryCards] = cards || [];
+  const isEmpty = cards !== null && cards.length === 0;
 
   return (
     <section id="event" className="events-section">
       <div className="section-container">
-        {/* Header */}
         <div className="events-header">
           <div>
             <span className="section-subtag">RUANG INTERAKSI DAN BELAJAR</span>
@@ -58,62 +143,69 @@ export default function EventsSection() {
           </Link>
         </div>
 
-        {/* Asymmetric Spotlight + Horizontal List */}
-        <div className="events-editorial-layout">
-          {/* Featured Spotlight Event */}
-          <article className="event-card event-card-spotlight">
-            <div className="event-img-wrap event-img-spotlight">
-              <img src={featured.image} alt={featured.title} className="event-img" />
-              <div className="event-date-badge">
-                <Calendar size={13} />
-                <span>{featured.dateTime}</span>
-              </div>
-              <span className="event-spotlight-pill">Program Pilihan</span>
-            </div>
+        {cards === null && <LoadingState />}
 
-            <div className="event-card-body event-body-spotlight">
-              <span className="event-category-tag">{featured.category}</span>
-              <h3 className="event-title event-title-lg">{featured.title}</h3>
-              <p className="event-desc">{featured.description}</p>
-
-              <div className="event-card-footer">
-                <span className={`event-price ${featured.isFree ? 'free' : ''}`}>{featured.price}</span>
-                <Link to="/events" className="btn-event-detail" style={{ textDecoration: 'none' }}>
-                  Detail Event
-                </Link>
-              </div>
-            </div>
-          </article>
-
-          {/* Right Stacked Compact Horizontal Cards */}
-          <div className="events-secondary-stack">
-            {secondaryEvents.map((event, idx) => (
-              <article className="event-card event-card-horizontal" key={idx}>
-                <div className="event-img-wrap event-img-side">
-                  <img src={event.image} alt={event.title} className="event-img" />
-                </div>
-
-                <div className="event-card-body event-body-side">
-                  <div className="event-side-meta">
-                    <span className="event-category-tag">{event.category}</span>
-                    <span className="event-date-inline">
-                      <Calendar size={12} /> {event.dateTime}
-                    </span>
-                  </div>
-                  <h3 className="event-title">{event.title}</h3>
-                  <p className="event-desc event-desc-compact">{event.description}</p>
-
-                  <div className="event-card-footer">
-                    <span className={`event-price ${event.isFree ? 'free' : ''}`}>{event.price}</span>
-                    <Link to="/events" className="btn-event-detail" style={{ textDecoration: 'none' }}>
-                      Detail Event
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
+        {isEmpty && (
+          <div className="jw-card" style={{ padding: '28px 24px', textAlign: 'center' }}>
+            <p style={{ fontWeight: 600, marginBottom: 6 }}>
+              {failed ? 'Jadwal event belum bisa dimuat.' : 'Belum ada jadwal event mendatang.'}
+            </p>
+            <p style={{ color: 'var(--text-muted)', fontSize: 13.5 }}>
+              {failed
+                ? 'Coba muat ulang halaman ini beberapa saat lagi.'
+                : 'Jadwal baru akan tampil di sini setelah dipublikasikan.'}
+            </p>
           </div>
-        </div>
+        )}
+
+        {featured && (
+          <div className={`events-editorial-layout ${secondaryCards.length === 0 ? 'is-spotlight-only' : ''}`}>
+            <article className="event-card event-card-spotlight">
+              <EventImage card={featured} className="event-img-spotlight" badge={featured.day} />
+              <div className="event-card-body event-body-spotlight">
+                <span className="event-category-tag">{featured.category}</span>
+                <h3 className="event-title event-title-lg">{featured.title}</h3>
+                <p className="event-desc">{featured.description}</p>
+                <p className="event-date-inline" style={{ marginTop: 6 }}>
+                  {featured.time}
+                  {featured.lokasi ? ` · ${featured.lokasi}` : ''}
+                </p>
+                <div className="event-card-footer">
+                  <PriceNote card={featured} />
+                  <Link to="/events" className="btn-event-detail" style={{ textDecoration: 'none' }}>
+                    Detail Event
+                  </Link>
+                </div>
+              </div>
+            </article>
+
+            {secondaryCards.length > 0 && (
+              <div className="events-secondary-stack">
+                {secondaryCards.map((card) => (
+                  <article className="event-card event-card-horizontal" key={card.id}>
+                    <EventImage card={card} className="event-img-side" />
+                    <div className="event-card-body event-body-side">
+                      <div className="event-side-meta">
+                        <span className="event-category-tag">{card.category}</span>
+                        <span className="event-date-inline">
+                          <Calendar size={12} /> {card.day}
+                        </span>
+                      </div>
+                      <h3 className="event-title">{card.title}</h3>
+                      <p className="event-desc event-desc-compact">{card.description}</p>
+                      <div className="event-card-footer">
+                        <PriceNote card={card} />
+                        <Link to="/events" className="btn-event-detail" style={{ textDecoration: 'none' }}>
+                          Detail Event
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

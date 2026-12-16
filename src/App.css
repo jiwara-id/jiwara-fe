@@ -1843,6 +1843,11 @@
   align-items: stretch;
 }
 
+/* Hanya satu event mendatang: kartu jadi selebar section. */
+.events-editorial-layout.is-spotlight-only {
+  grid-template-columns: 1fr;
+}
+
 .event-card-spotlight {
   height: 100%;
 }
