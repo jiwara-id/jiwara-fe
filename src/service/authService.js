@@ -90,7 +90,41 @@ export const loginService = async ({ email, password, role, rememberMe = true })
  * Melakukan pre-flight test agar error konfigurasi dapat ditangani dengan ramah.
  */
 const OAUTH_ROLE_KEY = 'jiwara_oauth_role';
+const OAUTH_INTENT_TTL_MS = 10 * 60 * 1000;
 const PENDING_PSYCHOLOGIST_EMAIL_KEY = 'jiwara_pending_psychologist_email';
+
+// Niat daftar sebagai psikolog disimpan sampai callback memutuskan tujuan.
+// Nilai lama (string 'doctor') tetap diterima supaya sesi yang sedang jalan
+// saat deploy tidak rusak.
+function setOAuthIntent(role) {
+  if (role !== 'doctor') {
+    sessionStorage.removeItem(OAUTH_ROLE_KEY);
+    return;
+  }
+  sessionStorage.setItem(
+    OAUTH_ROLE_KEY,
+    JSON.stringify({ role: 'doctor', at: Date.now() })
+  );
+}
+
+function readOAuthIntent() {
+  const raw = sessionStorage.getItem(OAUTH_ROLE_KEY);
+  if (!raw) return null;
+  if (raw === 'doctor') return 'doctor';
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed?.at || Date.now() - parsed.at > OAUTH_INTENT_TTL_MS) {
+      sessionStorage.removeItem(OAUTH_ROLE_KEY);
+      return null;
+    }
+    return parsed.role === 'doctor' ? 'doctor' : null;
+  } catch {
+    sessionStorage.removeItem(OAUTH_ROLE_KEY);
+    return null;
+  }
+}
+
+export const clearOAuthIntent = () => sessionStorage.removeItem(OAUTH_ROLE_KEY);
 
 function setPendingPsychologistEmail(email) {
   if (!email) return;
@@ -117,11 +151,7 @@ async function hasUnfinishedPsychologistOnboarding(accessToken) {
 }
 
 export const loginWithGoogle = async ({ role = 'user' } = {}) => {
-  if (role === 'doctor') {
-    sessionStorage.setItem(OAUTH_ROLE_KEY, 'doctor');
-  } else {
-    sessionStorage.removeItem(OAUTH_ROLE_KEY);
-  }
+  setOAuthIntent(role);
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -224,8 +254,7 @@ export const handleOAuthCallback = async () => {
   }
 
   const user = toUser(profile, session.user.email);
-  const oauthRole = sessionStorage.getItem(OAUTH_ROLE_KEY);
-  sessionStorage.removeItem(OAUTH_ROLE_KEY);
+  const oauthRole = readOAuthIntent();
   const isPendingPsychologist = consumePendingPsychologistEmail(session.user.email);
   let shouldGoOnboarding = profile.role === 'USER' && (oauthRole === 'doctor' || isPendingPsychologist);
   if (!shouldGoOnboarding && profile.role === 'USER') {

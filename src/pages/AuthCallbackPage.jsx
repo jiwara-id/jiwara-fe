@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { handleOAuthCallback } from '../service/authService';
 import { Loader2, AlertCircle, ArrowLeft, CheckCircle2, Shield } from 'lucide-react';
@@ -9,33 +9,53 @@ export default function AuthCallbackPage({ onAuthSuccess }) {
   const [status, setStatus] = useState('loading');
   const [errorMessage, setErrorMessage] = useState('');
 
+  // Props bisa berganti identitas setiap App re-render. Simpan versi terbaru
+  // di ref supaya proses OAuth tidak ikut dijalankan ulang.
+  const navigateRef = useRef(navigate);
+  const onAuthSuccessRef = useRef(onAuthSuccess);
+  const startedRef = useRef(false);
+  const unmountedRef = useRef(false);
+
   useEffect(() => {
-    let isMounted = true;
+    navigateRef.current = navigate;
+    onAuthSuccessRef.current = onAuthSuccess;
+  });
+
+  useEffect(() => {
+    // Satu kunjungan callback hanya boleh menukar kode sekali. Tanpa guard ini,
+    // App re-render membuat effect jalan lagi, marker niat role sudah terhapus,
+    // dan tujuan onboarding tertimpa /dashboard.
+    unmountedRef.current = false;
+    if (startedRef.current) return;
+    startedRef.current = true;
 
     const processOAuth = async () => {
       try {
         const userData = await handleOAuthCallback();
-        if (!isMounted) return;
         setStatus('success');
         setTimeout(() => {
-          if (onAuthSuccess) {
-            onAuthSuccess(userData);
+          if (unmountedRef.current) return;
+          if (onAuthSuccessRef.current) {
+            onAuthSuccessRef.current(userData);
           } else {
-            navigate(userData?.redirectTo || '/dashboard', { replace: true });
+            navigateRef.current(userData?.redirectTo || '/dashboard', { replace: true });
           }
         }, 800);
       } catch (err) {
-        if (!isMounted) return;
+        if (unmountedRef.current) return;
         setStatus('error');
-        setErrorMessage(err.message || 'Gagal memproses autentikasi Google. Silakan coba masuk kembali.');
+        setErrorMessage(
+          err.message || 'Gagal memproses autentikasi Google. Silakan coba masuk kembali.'
+        );
       }
     };
 
     processOAuth();
-    return () => {
-      isMounted = false;
-    };
-  }, [navigate, onAuthSuccess]);
+  }, []);
+
+  useEffect(() => () => {
+    unmountedRef.current = true;
+  }, []);
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-page)', display: 'flex', flexDirection: 'column', padding: 20 }}>
