@@ -762,13 +762,15 @@ export default function MessagesPage({ user }) {
         .jw-desktop-only-header { display: none; }
         .jw-msg-grid {
           display: grid;
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
+          min-width: 0;
           gap: 16px;
           flex: 1;
         }
         .jw-msg-list-card {
           display: flex;
           flex-direction: column;
+          min-width: 0;
           padding: 16px;
         }
         .jw-msg-chat-card {

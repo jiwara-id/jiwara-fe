@@ -71,6 +71,14 @@
   display: none;
 }
 
+.jw-main-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 @media (min-width: 1024px) {
   .jw-sidebar {
     position: fixed;
@@ -89,11 +97,6 @@
 
   .jw-main-area {
     margin-left: 244px;
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
     transition: margin-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
