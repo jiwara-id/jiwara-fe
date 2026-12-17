@@ -8,6 +8,9 @@ import { apiRequest, ApiError } from './apiClient';
 
 // --- Persona anonim ---------------------------------------------------------
 
+// Nama anonim wajib hasil generator: backend menolak (400) nama di luar pola
+// "<frasa> #<dua digit>". Daftar di sini harus sama dengan
+// app/services/persona_names.py di jiwara-be.
 const PERSONA_WORDS = [
   'Daun Teduh', 'Tunas Harapan', 'Awan Putih', 'Pelangi Senja', 'Embun Pagi',
   'Surya Hangat', 'Bintang Malam', 'Cahaya Damai', 'Ombak Tenang', 'Angin Sepoi',

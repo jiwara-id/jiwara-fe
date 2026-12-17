@@ -120,8 +120,8 @@ export default function KomunitasPage() {
 
   const handleCreatePersona = async (e) => {
     e.preventDefault();
-    if (personaNameDraft.trim().length < 3) {
-      setComposerError('Nama persona minimal 3 karakter.');
+    if (!personaNameDraft.trim()) {
+      setComposerError('Nama persona belum dibuat. Coba tekan Acak ulang.');
       return;
     }
     setSavingPersona(true);
@@ -459,22 +459,29 @@ export default function KomunitasPage() {
             </div>
 
             <div style={{ display: 'flex', gap: 8 }}>
-              <input
+              <div
                 className="jw-input"
-                value={personaNameDraft}
-                maxLength={50}
-                onChange={(e) => setPersonaNameDraft(e.target.value)}
-                aria-label="Nama persona"
-              />
+                role="textbox"
+                aria-readonly="true"
+                aria-label="Nama persona otomatis"
+                tabIndex={-1}
+                style={{ display: 'flex', alignItems: 'center', flex: 1 }}
+              >
+                {personaNameDraft}
+              </div>
               <button
                 type="button"
                 className="jw-btn-secondary"
                 onClick={() => setPersonaNameDraft(randomPersonaName())}
               >
                 <Dices size={16} />
-                <span>Acak</span>
+                <span>Acak ulang</span>
               </button>
             </div>
+
+            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Nama dibuat otomatis supaya identitasmu tetap samaran. Kamu tidak bisa menulis nama sendiri.
+            </p>
 
             {composerError && (
               <div className="jw-alert error">
