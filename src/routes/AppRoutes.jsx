@@ -26,34 +26,6 @@ import { getMyPsychologistOnboarding } from '../service/psychologistService';
 
 const PSYCHOLOGIST_AREA_STATUSES = ['DRAFT', 'PENDING', 'REJECTED', 'VERIFIED'];
 
-function useIsMobileOrPwa() {
-  const getMatch = () => {
-    if (typeof window === 'undefined') return false;
-    const isMobile = window.matchMedia('(max-width: 768px)').matches;
-    const isPwa =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.navigator.standalone === true;
-    return isMobile || isPwa;
-  };
-
-  const [mobileOrPwa, setMobileOrPwa] = useState(getMatch);
-
-  useEffect(() => {
-    const mobileMq = window.matchMedia('(max-width: 768px)');
-    const pwaMq = window.matchMedia('(display-mode: standalone)');
-    const update = () => setMobileOrPwa(mobileMq.matches || pwaMq.matches || window.navigator.standalone === true);
-
-    mobileMq.addEventListener('change', update);
-    pwaMq.addEventListener('change', update);
-    return () => {
-      mobileMq.removeEventListener('change', update);
-      pwaMq.removeEventListener('change', update);
-    };
-  }, []);
-
-  return mobileOrPwa;
-}
-
 function DashboardLayoutWrapper({ user, onLogout, onUpdateUser }) {
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -120,15 +92,13 @@ function PsychologistAreaGuard({ user, onLogout, onUpdateUser }) {
 }
 
 export default function AppRoutes({ user, postAuthRedirect, onAuthSuccess, onLogout, onUpdateUser }) {
-  const isMobileOrPwa = useIsMobileOrPwa();
-
   return (
     <Routes>
       <Route
         path="/"
         element={
-          isMobileOrPwa ? (
-            user ? <Navigate to="/dashboard" replace /> : <OnboardingPage />
+          user ? (
+            <Navigate to="/dashboard" replace />
           ) : (
             <HomePage user={user} onLogout={onLogout} />
           )
@@ -136,15 +106,7 @@ export default function AppRoutes({ user, postAuthRedirect, onAuthSuccess, onLog
       />
       <Route
         path="/onboarding"
-        element={
-          user ? (
-            <Navigate to="/dashboard" replace />
-          ) : isMobileOrPwa ? (
-            <OnboardingPage />
-          ) : (
-            <Navigate to="/" replace />
-          )
-        }
+        element={user ? <Navigate to="/dashboard" replace /> : <OnboardingPage />}
       />
       <Route
         path="/login"
