@@ -18,12 +18,15 @@ import {
   Volume2,
   Wifi,
   PenLine,
+  Lock,
 } from 'lucide-react';
 import DashboardHeader from '../components/dashboard/navigation/DashboardHeader';
+import BottomSheetModal from '../components/common/BottomSheetModal';
 import { PaymentModal } from '../components/payment/PaymentPanel';
 import {
   formatAppointmentRange,
   listMyAppointments,
+  saveSessionNote,
   updateAppointment,
 } from '../service/appointmentService';
 import { PAYMENT_STATUS, formatRupiah } from '../service/paymentService';
@@ -132,11 +135,15 @@ function MiniAppointmentCalendar({ appointments }) {
   );
 }
 
-function AppointmentCard({ apt, userId, now, busy, onUpdate, onPay }) {
+function AppointmentCard({ apt, userId, now, busy, onUpdate, onPay, onNoteSaved }) {
   const navigate = useNavigate();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [editingLink, setEditingLink] = useState(false);
   const [linkValue, setLinkValue] = useState('');
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteValue, setNoteValue] = useState('');
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteError, setNoteError] = useState('');
 
   const asClient = apt.id_user === userId;
   const counterpart = asClient
@@ -161,6 +168,33 @@ function AppointmentCard({ apt, userId, now, busy, onUpdate, onPay }) {
     if (!linkValue.trim()) return;
     onUpdate(apt, { lokasi: linkValue.trim() }).then((ok) => ok && setEditingLink(false));
   };
+
+  const openNoteModal = () => {
+    setNoteValue(apt.catatan_sesi?.catatan || '');
+    setNoteError('');
+    setNoteOpen(true);
+  };
+
+  const submitNote = async () => {
+    const clean = noteValue.trim();
+    if (!clean) {
+      setNoteError('Catatan tidak boleh kosong.');
+      return;
+    }
+    setNoteSaving(true);
+    setNoteError('');
+    try {
+      const note = await saveSessionNote(apt.id_appointment, clean);
+      onNoteSaved?.(apt.id_appointment, note);
+      setNoteOpen(false);
+    } catch (err) {
+      setNoteError(err.message || 'Gagal menyimpan catatan sesi.');
+    } finally {
+      setNoteSaving(false);
+    }
+  };
+
+  const canWriteNote = !asClient && ['CONFIRMED', 'COMPLETED'].includes(apt.status);
 
   return (
     <article className="jw-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -241,6 +275,57 @@ function AppointmentCard({ apt, userId, now, busy, onUpdate, onPay }) {
           }}
         >
           Catatan{asClient ? 'mu' : ' klien'}: “{apt.catatan}”
+        </div>
+      )}
+
+      {canWriteNote && (
+        <div
+          style={{
+            background: 'var(--bg-page)',
+            borderRadius: 12,
+            padding: '10px 12px',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                color: 'var(--primary)',
+              }}
+            >
+              Catatan sesi · privat
+            </div>
+            {apt.catatan_sesi ? (
+              <p
+                style={{
+                  fontSize: 12.5,
+                  color: 'var(--text-muted)',
+                  marginTop: 4,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {apt.catatan_sesi.catatan}
+              </p>
+            ) : (
+              <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 4 }}>
+                Belum ada catatan. Hanya kamu yang bisa melihat isinya.
+              </p>
+            )}
+          </div>
+          <button type="button" className="jw-btn-secondary jw-btn-sm" onClick={openNoteModal}>
+            <PenLine size={14} />
+            <span>{apt.catatan_sesi ? 'Edit' : 'Tulis'}</span>
+          </button>
         </div>
       )}
 
@@ -390,6 +475,81 @@ function AppointmentCard({ apt, userId, now, busy, onUpdate, onPay }) {
           </button>
         </div>
       )}
+
+      {canWriteNote && (
+        <BottomSheetModal
+          isOpen={noteOpen}
+          onClose={() => !noteSaving && setNoteOpen(false)}
+          title="Catatan sesi"
+          subtitle={`${counterpart.name} · ${formatAppointmentRange(apt.tanggal_mulai, apt.tanggal_selesai)}`}
+          maxWidth={560}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '9px 11px',
+                borderRadius: 10,
+                background: 'var(--primary-light)',
+                color: 'var(--text-muted)',
+                fontSize: 12,
+              }}
+            >
+              <Lock size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>Hanya kamu yang bisa melihat catatan ini. Klien tidak dapat membacanya.</span>
+            </div>
+
+            <label
+              htmlFor={`session-note-${apt.id_appointment}`}
+              style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-main)' }}
+            >
+              Isi catatan
+            </label>
+            <textarea
+              id={`session-note-${apt.id_appointment}`}
+              className="jw-input"
+              rows={7}
+              maxLength={5000}
+              value={noteValue}
+              onChange={(e) => setNoteValue(e.target.value)}
+              placeholder="Observasi sesi, hal yang perlu dilanjutkan, atau rencana pendampingan berikutnya."
+              style={{ minHeight: 150, resize: 'vertical', lineHeight: 1.6 }}
+            />
+
+            {noteError && (
+              <div className="jw-alert error">
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AlertCircle size={16} /> {noteError}
+                </span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <span style={{ fontSize: 11.5, color: 'var(--text-light)' }}>{noteValue.length}/5000</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="jw-btn-ghost jw-btn-sm"
+                  onClick={() => setNoteOpen(false)}
+                  disabled={noteSaving}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="jw-btn-primary jw-btn-sm"
+                  onClick={submitNote}
+                  disabled={noteSaving || !noteValue.trim()}
+                >
+                  {noteSaving ? 'Menyimpan…' : 'Simpan catatan'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </BottomSheetModal>
+      )}
     </article>
   );
 }
@@ -455,6 +615,13 @@ export default function JanjiTemuPage({ user }) {
     } finally {
       setBusyId(null);
     }
+  };
+
+  const handleNoteSaved = (appointmentId, note) => {
+    setAppointments((prev) =>
+      prev.map((a) => (a.id_appointment === appointmentId ? { ...a, catatan_sesi: note } : a))
+    );
+    showToast('Catatan sesi disimpan.');
   };
 
   return (
@@ -556,6 +723,7 @@ export default function JanjiTemuPage({ user }) {
                     busy={busyId === apt.id_appointment}
                     onUpdate={handleUpdate}
                     onPay={setPayTarget}
+                    onNoteSaved={handleNoteSaved}
                   />
                 ))}
               </div>

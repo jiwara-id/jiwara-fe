@@ -85,6 +85,13 @@ export const listMyAppointments = async () => apiRequest('/appointments?limit=10
 export const updateAppointment = async (appointmentId, patch) =>
   apiRequest(`/appointments/${appointmentId}`, { method: 'PATCH', body: patch });
 
+// Catatan sesi privat: hanya psikolog pemilik sesi (dijaga RLS + backend).
+export const saveSessionNote = async (appointmentId, catatan) =>
+  apiRequest(`/appointments/${appointmentId}/session-note`, {
+    method: 'PUT',
+    body: { catatan },
+  });
+
 // --- Format tampilan (selalu WIB) ------------------------------------------
 
 const wibFormatter = (options) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', ...options });
