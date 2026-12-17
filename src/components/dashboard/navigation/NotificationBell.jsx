@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Stethoscope, CalendarPlus, Inbox, AlertCircle } from 'lucide-react';
+import { Bell, CheckCheck, Stethoscope, CalendarPlus, Inbox, AlertCircle, MessageCircle, CalendarCheck, CalendarX, Wallet, Ticket, ShieldCheck } from 'lucide-react';
 import BottomSheetModal from '../../common/BottomSheetModal';
 import {
   listNotifications,
@@ -25,6 +25,12 @@ const formatTimeAgoWib = (iso) => {
 function iconForType(type) {
   if (type === 'PSYCHOLOGIST_VERIFICATION') return Stethoscope;
   if (type === 'EVENT_PROPOSAL') return CalendarPlus;
+  if (type === 'CHAT_MESSAGE') return MessageCircle;
+  if (type === 'APPOINTMENT_CONFIRMED') return CalendarCheck;
+  if (type === 'APPOINTMENT_CANCELLED') return CalendarX;
+  if (type === 'PAYMENT_PAID' || type === 'PAYMENT_EXPIRED') return Wallet;
+  if (type === 'EVENT_REGISTERED') return Ticket;
+  if (type === 'REPORT_RESOLVED') return ShieldCheck;
   return Bell;
 }
 
@@ -110,6 +116,32 @@ export default function NotificationBell() {
       return;
     }
 
+    if (n.type === 'CHAT_MESSAGE') {
+      const qs = n.reference_id ? `?c=${encodeURIComponent(n.reference_id)}` : '';
+      navigate(`/pesan${qs}`);
+      return;
+    }
+
+    if (n.type === 'APPOINTMENT_CONFIRMED' || n.type === 'APPOINTMENT_CANCELLED') {
+      navigate('/janji-temu');
+      return;
+    }
+
+    if (n.type === 'PAYMENT_PAID' || n.type === 'PAYMENT_EXPIRED') {
+      navigate('/janji-temu');
+      return;
+    }
+
+    if (n.type === 'EVENT_REGISTERED') {
+      navigate('/events');
+      return;
+    }
+
+    if (n.type === 'REPORT_RESOLVED') {
+      navigate('/komunitas');
+      return;
+    }
+
     // Fallback aman untuk tipe notifikasi lain/belum dikenal
     if (String(n.type || '').includes('APPOINTMENT')) {
       navigate('/janji-temu');
@@ -188,7 +220,7 @@ export default function NotificationBell() {
               </div>
               <p style={{ fontSize: 13.5, fontWeight: 700 }}>Belum ada notifikasi</p>
               <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                Info verifikasi psikolog, pengajuan event, dan jadwalmu akan muncul di sini.
+                Pesan baru, jadwal sesi, pembayaran, tiket event, dan hasil laporan akan muncul di sini.
               </p>
             </div>
           ) : (
