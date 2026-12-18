@@ -196,7 +196,9 @@ function ChatWindow({ conversation, userId, nextSession, onSeen, onSent, onBackT
         ref={bodyRef}
         style={{
           flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
+          overscrollBehavior: 'contain',
           padding: '16px 18px',
           background: 'var(--bg-page)',
           display: 'flex',
@@ -243,14 +245,14 @@ function ChatWindow({ conversation, userId, nextSession, onSeen, onSent, onBackT
           return (
             <React.Fragment key={m.id_message}>
               {showDay && (
-                <div style={{ textAlign: 'center', margin: '8px 0 4px' }}>
+                <div style={{ textAlign: 'center', margin: '8px 0 4px', flexShrink: 0 }}>
                   <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.06em', color: 'var(--text-light)', textTransform: 'uppercase' }}>
                     {formatDayLabel(m.created_at)}
                   </span>
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
+              <div style={{ display: 'flex', justifyContent: isMe ? 'flex-end' : 'flex-start', flexShrink: 0 }}>
                 <div
                   style={{
                     maxWidth: '78%',
@@ -305,6 +307,7 @@ function ChatWindow({ conversation, userId, nextSession, onSeen, onSent, onBackT
               marginTop: 8,
               padding: 14,
               borderRadius: 16,
+              flexShrink: 0,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -528,7 +531,7 @@ export default function MessagesPage({ user }) {
   const todayKey = dayKey(new Date(nowTs).toISOString());
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: '100vh' }}>
+    <div className={`jw-msg-page ${selectedId ? 'is-chat' : ''}`}>
       {!selectedId && (
         <DashboardHeader
           title="Pesan"
@@ -605,7 +608,7 @@ export default function MessagesPage({ user }) {
               </div>
             </div>
 
-            <div style={{ flex: 1, overflowY: 'auto', marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
               {loadingList && <div className="jw-skeleton" style={{ height: 140 }} />}
 
               {!loadingList && listError && (
@@ -760,10 +763,16 @@ export default function MessagesPage({ user }) {
 
       <style>{`
         .jw-desktop-only-header { display: none; }
+        .jw-msg-page {
+          display: flex;
+          flex-direction: column;
+          min-height: 100dvh;
+        }
         .jw-msg-grid {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
           min-width: 0;
+          min-height: 0;
           gap: 16px;
           flex: 1;
         }
@@ -782,38 +791,62 @@ export default function MessagesPage({ user }) {
         .jw-msg-grid.has-chat .jw-msg-chat-card {
           display: flex;
           flex-direction: column;
-          height: calc(100dvh - 16px);
+          height: 100%;
+          min-height: 0;
           border-radius: 16px;
         }
         @media (max-width: 1023px) {
+          .jw-msg-page.is-chat {
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+          }
           .jw-chat-active-main {
             padding: 0 !important;
+            min-height: 0;
+            overflow: hidden;
+          }
+          .jw-msg-page.is-chat .jw-msg-grid {
+            grid-template-rows: minmax(0, 1fr);
+            overflow: hidden;
           }
           .jw-msg-grid.has-chat .jw-msg-chat-card {
-            height: 100dvh;
+            height: 100%;
             border-radius: 0;
             border: none;
           }
         }
         @media (min-width: 1024px) {
+          .jw-msg-page {
+            height: 100dvh;
+            min-height: 0;
+            overflow: hidden;
+          }
+          .jw-chat-active-main {
+            min-height: 0;
+            overflow: hidden;
+          }
           .jw-desktop-only-header { display: block; }
           .jw-chat-mobile-back { display: none !important; }
           .jw-msg-grid {
             grid-template-columns: 360px minmax(0, 1fr);
+            grid-template-rows: minmax(0, 1fr);
             gap: 20px;
-            height: calc(100vh - 150px);
-            min-height: 540px;
+            overflow: hidden;
           }
           .jw-msg-grid.has-chat .jw-msg-list-card,
           .jw-msg-list-card {
             display: flex;
             height: 100%;
+            min-height: 0;
+            overflow: hidden;
           }
           .jw-msg-grid.has-chat .jw-msg-chat-card,
           .jw-msg-chat-card {
             display: flex;
             flex-direction: column;
             height: 100%;
+            min-height: 0;
           }
         }
       `}</style>
